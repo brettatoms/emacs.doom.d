@@ -536,8 +536,25 @@
   (set-popup-rule! "^vterm" :ignore t)
   ;; Doom hides the modeline for vterm by default
   (remove-hook 'vterm-mode-hook #'hide-mode-line-mode)
+
+  (defun vterm-send-shift-return ()
+    "Send Shift+Enter to vterm using CSI u encoding."
+    (interactive)
+    (when vterm--term
+      (process-send-string vterm--process "\e[13;2u")))
+
+  (defun vterm-send-alt-enter ()
+    "Send Alt+Enter to vterm using xterm modifyOtherKeys format."
+    (interactive)
+    (when vterm--term
+      (process-send-string vterm--process "\e[27;3;13~")))
+
   (map! :map vterm-mode-map
         :i [tab] 'vterm-send-tab
+        ;; These are mostly to make these keys work for the pi coding agent
+        :i "S-<return>" 'vterm-send-shift-return
+        :i "M-<return>" 'vterm-send-alt-enter
+        :i "C-S-j" 'vterm-send-alt-enter
         "C-<escape>" 'vterm-send-escape)
 
   ;; Switch to normal mode when the process in a vterm buffer exits. The
@@ -546,6 +563,7 @@
   ;; (add-to-list 'vterm-exit-functions (lambda (&rest r) (evil-normal-state)))
   )
 
+(load-library "vterm")
 ;; clojure-mode
 (with-eval-after-load 'clojure-mode
   ;; Add cider-edit-jack-in-command to safe local variables list so we don't get a message
