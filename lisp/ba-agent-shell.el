@@ -140,11 +140,11 @@ editing.  C-RET or M-RET steers it into the running turn instead."
     agent-shell-preferred-agent-config))
 
 (defun ba/agent-shell-in-project (dir &optional pick-agent)
-  "Run `agent-shell' as if invoked from project DIR.
+  "Start a new `agent-shell' in project DIR, even if DIR already has one.
 Use the agent that DIR's .dir-locals.el sets in
 `agent-shell-preferred-agent-config'.  With PICK-AGENT (interactively,
-\\[universal-argument]), start a new shell and prompt for the agent,
-preselecting the project's agent."
+\\[universal-argument]), prompt for the agent, preselecting the project's
+agent."
   (interactive
    (let ((current (projectile-project-root)))
      (list (completing-read
@@ -164,7 +164,7 @@ preselecting the project's agent."
           (if pick-agent
               (and agent (symbolp agent) (cons 'preselect agent))
             agent)))
-    (agent-shell (and pick-agent '(4)))))
+    (agent-shell '(4))))
 
 ;; ultra-scroll sets `make-cursor-line-fully-visible' to nil globally, so the
 ;; line being typed can sit half hidden behind the mode line.  Restore it while

@@ -46,7 +46,10 @@ it shows an existing one, or (:toggle) when it toggles."
   (let (result)
     (cl-letf (((symbol-function 'agent-shell--start)
                (lambda (&rest args)
-                 (setq result (list :start (plist-get args :cwd)))
+                 ;; With no :cwd, agent-shell--start resolves the directory
+                 ;; this way itself (`project-current-directory-override' is bound).
+                 (setq result (list :start (or (plist-get args :cwd)
+                                               (agent-shell--new-shell-cwd))))
                  (get-buffer-create " new shell")))
               ((symbol-function 'agent-shell--auto-preferred-config)
                (lambda () '((:identifier . fake))))
@@ -68,16 +71,17 @@ it shows an existing one, or (:toggle) when it toggles."
     (should (equal (ba-agent-shell-test--run a b-dir) (list :start b-dir)))
     (should (equal (buffer-local-value 'default-directory a) a-dir))))
 
-(ert-deftest ba-agent-shell-test-existing-project-shell-is-reused ()
+(ert-deftest ba-agent-shell-test-project-with-shell-gets-another ()
+  ;; From shell A, project C, which already has shell C: a second shell starts.
   (let* ((a-dir (ba-agent-shell-test--project "a"))
          (c-dir (ba-agent-shell-test--project "c"))
          (a (ba-agent-shell-test--shell "a" a-dir)))
     (ba-agent-shell-test--shell "c" c-dir)
-    (should (equal (ba-agent-shell-test--run a c-dir) (list :display "shell c")))))
+    (should (equal (ba-agent-shell-test--run a c-dir) (list :start c-dir)))))
 
-(ert-deftest ba-agent-shell-test-own-project-reuses-current-shell ()
+(ert-deftest ba-agent-shell-test-own-project-gets-another-shell ()
   (let* ((a-dir (ba-agent-shell-test--project "a"))
          (a (ba-agent-shell-test--shell "a" a-dir)))
-    (should (equal (ba-agent-shell-test--run a a-dir) (list :display "shell a")))))
+    (should (equal (ba-agent-shell-test--run a a-dir) (list :start a-dir)))))
 
 ;;; ba-agent-shell-test.el ends here
