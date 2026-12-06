@@ -111,4 +111,23 @@
                      (ba/insert-escape)))
                  '(corfu-quit evil-escape))))
 
+;;; ba/switch-to-coding-agent-session
+
+(ert-deftest ba-test-switcher-works-before-ghostel-loads ()
+  ;; Before ghostel loads, `ghostel--pid' has no value anywhere.  Other test
+  ;; files load ghostel, so recreate that state for this test and restore it.
+  ;; With nothing to switch to, the command returns what `message' shows.
+  (let* ((was-bound (boundp 'ghostel--pid))
+         (old (and was-bound (default-value 'ghostel--pid)))
+         result)
+    (unwind-protect
+        (progn
+          (makunbound 'ghostel--pid)
+          (cl-letf (((symbol-function 'ba/coding-agent--terminal-pids)
+                     (lambda () (make-hash-table)))
+                    ((symbol-function 'agent-shell-buffers) (lambda () nil)))
+            (setq result (ba/switch-to-coding-agent-session))))
+      (when was-bound (set-default 'ghostel--pid old)))
+    (should (equal result "No coding agent sessions running"))))
+
 ;;; ba-test.el ends here

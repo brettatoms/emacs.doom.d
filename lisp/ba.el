@@ -103,9 +103,11 @@ with their agent name; agent-shell buffers are prefixed with
   (interactive)
   (let* ((terminals (ba/coding-agent--terminal-pids))
          (ghostels (cl-loop for buf in (buffer-list)
-                            for pid = (buffer-local-value 'ghostel--pid buf)
-                            when (and (eq (buffer-local-value 'major-mode buf) 'ghostel-mode)
-                                      pid (gethash pid terminals))
+                            ;; Check the mode first: until ghostel loads,
+                            ;; `ghostel--pid' has no value to read.
+                            for pid = (and (eq (buffer-local-value 'major-mode buf) 'ghostel-mode)
+                                           (buffer-local-value 'ghostel--pid buf))
+                            when (and pid (gethash pid terminals))
                             collect (cons (format "[%s] %s"
                                                   (symbol-name (gethash pid terminals))
                                                   (or (buffer-local-value 'ghostel-title buf)
