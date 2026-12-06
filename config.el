@@ -214,7 +214,7 @@
   (setopt +snippets-dir (expand-file-name "~/emacs/snippets")))
 
 (with-eval-after-load 'sql
-  (add-hook! 'sql-mode (lambda () (setopt devdocs-current-docs '("postgresql~16"))))
+  (add-hook! 'sql-mode (lambda () (setq-local devdocs-current-docs '("postgresql~16"))))
   (set-popup-rule! "^\*SQL" :ignore t)
   (setopt sql-debug-send t
           sql-send-terminator t))
@@ -337,8 +337,8 @@
         :nv "<" 'sp-forward-barf-sexp
         :nv ", n s" 'clojure-sort-ns))
 
-(add-hook 'clojure-mode (lambda ()
-                          (setopt devdocs-current-docs '("clojure~1.11"))))
+(add-hook 'clojure-mode-hook (lambda ()
+                               (setq-local devdocs-current-docs '("clojure~1.11"))))
 
 (with-eval-after-load 'cider
   ;; See https://github.com/practicalli/doom-emacs-config/blob/main/%2Bclojure.el
