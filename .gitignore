@@ -18,3 +18,5 @@ yarn-error.log*
 custom.el
 feeds.org
 /.agent-shell/
+/.superpowers/
+/docs/superpowers/

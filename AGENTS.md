@@ -13,8 +13,7 @@ same files.
 | `packages.el` | `package!` declarations for third-party packages |
 | `lisp/` | Personal libraries, all Doom-free: `ba.el`, `banzai.el`, `ba-agent-shell.el`, `ba-ghostel.el`, `claude-eww.el` |
 | `test/` | ERT tests for the `lisp/` libraries, one `<library>-test.el` each |
-| `docs/superpowers/specs/` | Design docs, named `YYYY-MM-DD-<topic>-design.md` |
-| `docs/superpowers/plans/` | Implementation plans, named `YYYY-MM-DD-<topic>.md` |
+| `docs/superpowers/` | Local-only design docs and plans; git-ignored, not part of the repo |
 
 Code with real logic goes in a `lisp/` library; `config.el` keeps only the
 wiring: `use-package` blocks with `:load-path (lambda () (expand-file-name
