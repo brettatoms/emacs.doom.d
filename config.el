@@ -423,6 +423,10 @@
 
   ;; Show the whole transcript when resuming a session, not just its title.
   ;; The replay is read from the local transcript, so it costs no API usage.
+  ;; Start Claude without asking.  Override per project with a .dir-locals.el
+  ;; setting of this variable, or per shell with `C-u SPC p A'.
+  (setopt agent-shell-preferred-agent-config 'claude-code)
+
   (setopt agent-shell-session-restore-verbosity 'full)
 
   ;; Draw markdown tables without alternating row backgrounds.
