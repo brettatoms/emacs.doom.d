@@ -662,97 +662,17 @@ consulting TRAMP, which would store a literal \"/ssh:host:/path\" string."
 ;; Use the tree-sitter-based JS mode for .js files (Emacs 30 has it built in).
 (add-to-list 'major-mode-remap-alist '(js-mode . js-ts-mode))
 
-(defun ba/lit--borrow-treesit-settings (mode)
-  "Return (FONT-LOCK-SETTINGS . FEATURE-LIST) borrowed from MODE.
-Forces :override t on every setting so the embedded faces win over the
-host language's `template_string' string face."
-  (with-temp-buffer
-    (delay-mode-hooks (funcall mode))
-    (let ((settings
-           (mapcar (lambda (s)
-                     (let ((copy (copy-sequence s)))
-                       (setf (nth 3 copy) t)
-                       copy))
-                   treesit-font-lock-settings)))
-      (cons settings treesit-font-lock-feature-list))))
-
-(defun ba/lit--merge-feature-lists (&rest feature-lists)
-  "Merge `treesit-font-lock-feature-list'-shaped lists pairwise by level."
-  (let ((levels (apply #'max (mapcar #'length feature-lists))))
-    (cl-loop for i below levels
-             collect (delete-dups
-                      (apply #'append
-                             (mapcar (lambda (fl) (nth i fl))
-                                     feature-lists))))))
-
-(defvar ba/lit--html-settings nil)
-(defvar ba/lit--css-settings nil)
-
-(defun ba/lit-enable-embedded ()
-  "Highlight html`...` as HTML and css`...` as CSS inside `js-ts-mode'.
-Captures only `string_fragment' children, so ${...} interpolations stay JS."
-  (when (and (treesit-language-available-p 'html)
-             (treesit-language-available-p 'css))
-    (unless ba/lit--html-settings
-      (setq ba/lit--html-settings (ba/lit--borrow-treesit-settings 'html-ts-mode)))
-    (unless ba/lit--css-settings
-      (setq ba/lit--css-settings (ba/lit--borrow-treesit-settings 'css-ts-mode)))
-    ;; Tell treesit which template_string fragments are HTML / CSS.
-    (setq-local
-     treesit-range-settings
-     (treesit-range-rules
-      :embed 'html
-      :host 'javascript
-      '((call_expression
-         function: (identifier) @_tag
-         (:equal @_tag "html")
-         arguments: (template_string (string_fragment) @capture)))
-      :embed 'css
-      :host 'javascript
-      '((call_expression
-         function: (identifier) @_tag
-         (:equal @_tag "css")
-         arguments: (template_string (string_fragment) @capture))))
-     ;; Append HTML/CSS font-lock rules to the JS ones.
-     treesit-font-lock-settings
-     (append treesit-font-lock-settings
-             (car ba/lit--html-settings)
-             (car ba/lit--css-settings))
-     treesit-font-lock-feature-list
-     (ba/lit--merge-feature-lists
-      treesit-font-lock-feature-list
-      (cdr ba/lit--html-settings)
-      (cdr ba/lit--css-settings)))
-    ;; Make sure the embedded parsers exist for this buffer.
-    (treesit-parser-create 'html)
-    (treesit-parser-create 'css)
-    (treesit-font-lock-recompute-features)))
-
-(add-hook 'js-ts-mode-hook #'ba/lit-enable-embedded)
-
-;; ts-lit-plugin: Lit-aware completion, attribute / property checking,
-;; and diagnostics inside the templates via tsserver.  tsserver resolves
-;; the plugin via Node module resolution from :location, so we point it
-;; at the global npm prefix's `lib' directory.
-(defun ba/lit--ts-plugin-location ()
-  (let ((prefix (string-trim
-                 (shell-command-to-string "npm prefix -g 2>/dev/null"))))
-    (when (and prefix (file-directory-p prefix))
-      (expand-file-name "lib" prefix))))
-
-(after! lsp-javascript
-  (let ((existing (append lsp-clients-typescript-plugins nil))
-        (loc (ba/lit--ts-plugin-location)))
-    (setq lsp-clients-typescript-plugins
-          (vconcat
-           (cl-remove-if (lambda (p) (equal (plist-get p :name) "ts-lit-plugin"))
-                         existing)
-           (vector (list :name "ts-lit-plugin"
-                         :location (or loc "")))))))
+(use-package ba-lit
+  :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
+  :commands ba/lit-register-ts-plugin
+  :hook (js-ts-mode . ba/lit-enable-embedded)
+  :init
+  (with-eval-after-load 'lsp-javascript
+    (ba/lit-register-ts-plugin)))
 
 ;; Doom's :lang javascript +lsp wires LSP into js2/rjsx-mode but not
 ;; js-ts-mode -- add it here so LSP starts in the tree-sitter mode too.
-(after! lsp-mode
+(with-eval-after-load 'lsp-mode
   (add-hook 'js-ts-mode-hook #'lsp-deferred))
 
 ;;; Markdown preview: render YAML frontmatter as a table via pandoc.
