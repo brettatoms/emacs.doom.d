@@ -1,5 +1,16 @@
-;;; init.el -*- lexical-binding: t; -*-
-;; Copy me to ~/.doom.d/init.el or ~/.config/doom/init.el, then edit me!
+;;; $DOOMDIR/init.el -*- lexical-binding: t; -*-
+
+;; The libgccjit (GCC 14.3) bundled with the emacs-app cask derives its default
+;; -mmacosx-version-min from the Darwin kernel version, and maps Darwin 27 to
+;; "18.0", which clang rejects, so every native compile fails. Passing the real
+;; macOS version overrides that guess. Async compile workers inherit this value.
+;; Remove once the cask ships a libgccjit that understands the new numbering.
+(when (featurep :system 'macos)
+  (with-eval-after-load 'comp
+    (add-to-list 'native-comp-driver-options
+                 (concat "-mmacosx-version-min="
+                         (car (process-lines "sw_vers" "-productVersion")))
+                 t)))
 
 ;; TODO: If nongnu-elpa isn't working then uncomment this:
 ;; (defadvice! straight-use-recipes-ignore-nongnu-elpa-a (fn recipe)
@@ -7,7 +18,25 @@
 ;;   (unless (eq 'nongnu-elpa (car recipe))
 ;;     (funcall fn recipe)))
 
-(doom! :completion
+;; NOTE: Press 'SPC h d h' (or 'C-h d h' for non-vim users) to access Doom's
+;;   documentation. There you'll find a link to Doom's Module Index where all of
+;;   our modules are listed, including what flags they support.
+
+;; NOTE: Move your cursor over a module's name (or its flags) and press 'K' (or
+;;   'C-c c k' for non-vim users) to view its documentation. This works on flags
+;;   as well (those symbols that start with a plus).
+;;
+;;   Alternatively, press 'gd' (or 'C-c c d') on a module to browse its
+;;   directory (for easy access to its source code).
+
+(doom! :input
+       ;;bidi              ; (tfel ot) thgir etirw uoy gnipleh
+       ;;chinese
+       ;;japanese
+       ;;layout            ; auie,ctsrnm is the superior home row
+
+       :completion
+       ;;company           ; the ultimate code completion backend
        (corfu
         +icons
         +orderless
@@ -24,11 +53,11 @@
        :ui
        ;;deft              ; notational velocity for Emacs
        doom              ; what makes DOOM look the way it does
-       ;; doom-dashboard    ; a nifty splash screen for Emacs
+       ;; dashboard    ; a nifty splash screen for Emacs
        ;; doom-quit         ; DOOM quit-message prompts when you quit Emacs
        ;;(emoji +unicode)  ; 🙂
-       hl-todo           ; highlight TODO/FIXME/NOTE tags
-       indent-guides     ; highlighted indent columns
+       hl-todo           ; highlight TODO/FIXME/NOTE/DEPRECATED/HACK/REVIEW
+       ;; indent-guides     ; highlighted indent columns
 
        ;;ligatures         ; ligatures and symbols to make your code pretty again
        ;;minimap           ; show a map of the code on the side
@@ -91,12 +120,14 @@
        ;;eshell            ; the elisp shell that works everywhere
        ;;shell             ; simple shell REPL for Emacs
        ;;term              ; basic terminal emulator for Emacs
-       vterm             ; the best terminal emulation in Emacs
+       ;; vterm             ; the best terminal emulation in Emacs
 
        :checkers
        (syntax              ; tasing you for every semicolon you forget
-        +childframe
+        ;; The +childframe feature conflicts with flyover
+        ;; +childframe
         +icons           ;; Use unicode icons rather than ASCII prefixes in error tooltips or childframes.
+        +flymake
         )
        ;;spell             ; tasing you for misspelling mispelling
        ;;grammar           ; tasing grammar mistake every you make
@@ -112,7 +143,7 @@
        ;;ein               ; tame Jupyter notebooks with emacs
        (eval              ; run code, run (also, repls)
         +overlay)
-       llm
+       ;;llm               ; when I said you needed friends, I didn't mean...
        (lookup           ; helps you navigate your code and documentation
         +docsets)        ; ...or in Dash docsets locally
        (lsp
@@ -125,8 +156,8 @@
        make              ; run make tasks from Emacs
        ;;pass              ; password manager for nerds
        pdf               ; pdf enhancements
-       ;; (terraform          ; infrastructure as code
-       ;;  +lsp)
+       (terraform          ; infrastructure as code
+        +lsp)
        ;;tmux              ; an API for interacting with tmux
        tree-sitter       ; syntax and parsing, sitting in a tree...
        ;;upload            ; map local to remote projects via ssh/ftp
@@ -136,6 +167,7 @@
        ;;tty               ; improve the terminal Emacs experience
 
        :lang
+       ;;ada               ; In strong typing we (blindly) trust
        ;;agda              ; types of types of types of types...
        ;;beancount         ; mind the GAAP
        ;;cc                ; C > C++ == 1
@@ -143,7 +175,7 @@
         +lsp
         ;; +tree-sitter
         )
-       common-lisp       ; if you've seen one lisp, you've seen them all
+       ;; common-lisp       ; if you've seen one lisp, you've seen them all
        ;;coq               ; proofs-as-programs
        ;;crystal           ; ruby at the speed of c
        ;;csharp            ; unity, .NET, and mono shenanigans
@@ -170,6 +202,7 @@
        ;;hy                ; readability of scheme w/ speed of python
        ;;idris             ;
        json                ; At least it ain't XML
+       janet             ; Fun fact: Janet is me!
        (java +lsp)         ; the poster child for carpal tunnel syndrome
        (javascript         ; all(hope(abandon(ye(who(enter(here))))))
         +lsp
@@ -179,13 +212,14 @@
        ;;latex             ; writing papers in Emacs has never been so fun
        ;;lean              ; for folks with too much to prove
        ;;ledger            ; an accounting system in Emacs
-       lua               ; one-based indices? one-based indices
+       ;; lua               ; one-based indices? one-based indices
        markdown          ; writing docs for people to ignore
        ;;nim               ; python + lisp at the speed of c
        (nix               ; I hereby declare "nix geht mehr!"
         +lsp
         +tree-sitter)
        ;;ocaml             ; an objective camel
+       ;;odin              ; C, minus its footguns
        (org              ; organize your plain life in plain text
         ;; +present         ; Emacs for presentations
         +pretty
@@ -193,6 +227,7 @@
         )
        ;;php               ; perl's insecure younger brother
        ;;plantuml          ; diagrams for confusing people more
+       ;;graphviz          ; diagrams for confusing yourself even more
        ;;purescript        ; javascript, but functional
        (python            ; beautiful is better than ugly
         +pyenv
@@ -207,13 +242,14 @@
        rest                ; Emacs as a REST client
        ;;rst               ; ReST in peace
        ;;(ruby +rails)     ; 1.step {|i| p "Ruby is #{i.even? ? 'love' : 'life'}"}
-       (rust              ; Fe2O3.unwrap().unwrap().unwrap().unwrap()
-        +lsp
-        +tree-sitter)
+       ;; (rust              ; Fe2O3.unwrap().unwrap().unwrap().unwrap()
+       ;;  +lsp
+       ;;  +tree-sitter)
+       ;;scad              ; trust the preview, regret the render
        ;; (scala              ; java, but good
        ;;  +lsp)
-       (scheme             ; a fully conniving family of lisps
-        +guile)
+       ;; (scheme             ; a fully conniving family of lisps
+       ;;  +guile)
        (sh                 ; she sells (ba|z|fi)sh shells on the C xor
         +fish)
        ;;sml
@@ -249,4 +285,7 @@
        ;; The default module sets reasonable defaults for Emacs. It also
        ;; provides a Spacemacs-inspired keybinding scheme and a smartparens
        ;; config. Use it as a reference for your own modules.
-       (default +bindings +smartparens))
+       (default
+        +bindings
+        +smartparens
+        ))

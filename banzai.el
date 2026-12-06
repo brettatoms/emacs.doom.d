@@ -2,47 +2,48 @@
 
 ;; Maybe we should define a pendant minor mode that binds keys
 
-(defun pendant-user-go ()
+;; (defun pendant-user-go ()
+;;   (interactive)
+;;   (cider-interactive-eval "(dev.system/go pendant)"))
+
+(defvar banzai-root "~/devel/banzai/banzai-polylith/"
+  "Root directory of the banzai-polylith repository.")
+
+(defun banzai--repl ()
+  "Return a live banzai REPL buffer, or nil."
+  (let ((root (file-truename (expand-file-name banzai-root))))
+    (seq-find (lambda (buf)
+                (with-current-buffer buf
+                  (and (derived-mode-p 'cider-repl-mode)
+                       (process-live-p (get-buffer-process buf))
+                       nrepl-project-dir
+                       (file-equal-p nrepl-project-dir root))))
+              (buffer-list))))
+
+(defun banzai--eval (form)
+  "Eval FORM in the banzai REPL, whatever buffer this is called from.
+Evaluating inside the REPL buffer avoids needing a linked sesman session."
+  (if-let* ((repl (banzai--repl)))
+      (with-current-buffer repl
+        (cider-interactive-eval form))
+    (message "No banzai REPL running (start one with `banzai-jack-in')")))
+
+(defun banzai-system-reset ()
   (interactive)
-  (cider-interactive-eval "(user/go pendant)"))
+  (banzai--eval "(dev.system/reset)"))
 
-(defun pendant-reset ()
+(defun banzai-system-stop ()
   (interactive)
-  (cider-interactive-eval "(dev.pendant/reset)"))
+  (banzai--eval "(dev.system/halt)"))
 
-(defun pendant-stop ()
-  (interactive)
-  (cider-interactive-eval "(dev.pendant/stop)"))
-
-(defun pendant-go ()
-  (interactive)
-  (cider-interactive-eval "(dev.pendant/go)"))
-
-(defun pendant-stop-and-go ()
-  (interactive)
-  (cider-interactive-eval "(do (dev.pendant/stop) (dev.pendant/go))"))
-
-
-(defun banzai-at-work-user-go ()
-  (interactive)
-  (cider-interactive-eval "(user/go at-work)"))
-
-(defun banzai-at-work-reset ()
-  (interactive)
-  (cider-interactive-eval "(dev.banzai-at-work/reset)"))
-
-(defun banzai-at-work-stop ()
-  (interactive)
-  (cider-interactive-eval "(dev.banzai-at-work/stop)"))
-
-(defun banzai-at-work-go ()
-  (interactive)
-  (cider-interactive-eval "(dev.banzai-at-work/go)"))
-
-(defun banzai-at-work-stop-and-go ()
-  (interactive)
-  (cider-interactive-eval "(do (dev.banzai-at-work/stop) (dev.banzai-at-work/go))"))
-
+(defun banzai-system-go (systems)
+  "Prompt for space-separated SYSTEMS and eval (dev.system/go :s1 :s2 ...) in CIDER."
+  (interactive "sSystems: ")
+  (banzai--eval
+   (format "(dev.system/go %s)"
+           (mapconcat (lambda (s) (if (string-prefix-p ":" s) s (concat ":" s)))
+                      (split-string systems nil t)
+                      " "))))
 
 (defun auto-eval-sql-clj-on-hug-sql-edit ()
   "Evaluate sql.clj file in the same directory when editing .hug.sql files.
@@ -75,22 +76,48 @@
                   (message "Evaluating %s..." sql-clj-file)
                   (cider-load-file sql-clj-file))))))))))
 
-(defun pendant-setup-key-bindings ()
-  "Setup key bindings for pendant."
+(defun banzai-jack-in ()
+  "Start a CIDER REPL for banzai, or switch to a running one.
+Jacks in from the repo's deps.edn so the aliases and nREPL parameters in
+its .dir-locals.el apply.  Callable from any buffer."
   (interactive)
-  (map! :leader
-        :n "r p r" 'pendant-reset
-        :n "r p s" 'pendant-stop
-        :n "r p g" 'pendant-go
-        :n "r p R" 'pendant-stop-and-go))
+  (if-let* ((repl (banzai--repl)))
+      (pop-to-buffer repl)
+    (with-current-buffer (find-file-noselect
+                          (expand-file-name "deps.edn" banzai-root))
+      ;; .dir-locals.el sets this to t for clojure-mode; override it so the
+      ;; REPL starts without prompting.  CIDER reads it from this buffer.
+      (setq-local cider-edit-jack-in-command nil)
+      (cider-jack-in-clj '()))))
 
-(defun banzai-at-work-setup-key-bindings ()
+(defun banzai-kill-repl ()
+  "Quit the banzai CIDER REPL.  Callable from any buffer."
+  (interactive)
+  (if-let* ((repl (banzai--repl)))
+      (progn
+        (cider-quit repl)
+        (message "Killed banzai REPL"))
+    (message "No banzai REPL running")))
+
+(defun banzai-setup-key-bindings ()
   "Setup key bindings for pendant."
   (interactive)
   (map! :leader
-        :n "r w r" 'banzai-at-work-reset
-        :n "r w s" 'banzai-at-work-stop
-        :n "r w g" 'banzai-at-work-go
-        :n "r w R" 'banzai-at-work-stop-and-go))
+        :n "r b r" 'banzai-system-reset
+        :n "r b s" 'banzai-system-stop
+        :n "r b g" 'banzai-system-go
+        :n "r b j" 'banzai-jack-in
+        :n "r b k" 'banzai-kill-repl
+        ;; :n "r p R" 'pendant-stop-and-go
+        ))
+
+;; (defun banzai-at-work-setup-key-bindings ()
+;;   "Setup key bindings for pendant."
+;;   (interactive)
+;;   (map! :leader
+;;         :n "r w r" 'banzai-at-work-reset
+;;         :n "r w s" 'banzai-at-work-stop
+;;         :n "r w g" 'banzai-at-work-go
+;;         :n "r w R" 'banzai-at-work-stop-and-go))
 
 (provide 'banzai)
