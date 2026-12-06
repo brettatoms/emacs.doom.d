@@ -295,8 +295,8 @@
   ;; Shows uncommitted changes in the fringe
   (global-diff-hl-mode 1))
 
-(with-eval-after-load 'treemacs
-  (setopt treemacs-load-them "Idea"))
+(with-eval-after-load 'lsp-treemacs-themes
+  (setopt lsp-treemacs-theme "Idea"))
 
 ;; Keep flymake out of untrusted, file-less buffers; see `ba/flymake-allowed-p'.
 (advice-add 'flymake-mode :before-while #'ba/flymake-allowed-p)
