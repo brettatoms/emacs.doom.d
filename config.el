@@ -913,6 +913,7 @@ editing.  C-RET or M-RET steers it into the running turn instead."
 ;; dynamically even before project.el or agent-shell is loaded.
 (defvar project-current-directory-override)
 (defvar agent-shell-preferred-agent-config)
+(defvar agent-shell-cwd-function)
 (put 'agent-shell-preferred-agent-config 'safe-local-variable #'symbolp)
 
 (defun ba/agent-shell--project-agent (dir)
@@ -938,7 +939,10 @@ preselecting the project's agent."
            current-prefix-arg)))
   (require 'agent-shell)
   (let* ((dir (file-name-as-directory (expand-file-name dir)))
-         (default-directory dir)
+         ;; Not `default-directory': it is buffer-local, so from inside a
+         ;; shell it would rebind that shell's cwd and make it look like
+         ;; DIR's shell.
+         (agent-shell-cwd-function (lambda () dir))
          (project-current-directory-override dir)
          (agent (ba/agent-shell--project-agent dir))
          (agent-shell-preferred-agent-config
