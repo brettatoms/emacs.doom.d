@@ -762,6 +762,10 @@ consulting TRAMP, which would store a literal \"/ssh:host:/path\" string."
   (setq agent-shell-anthropic-authentication
         (agent-shell-anthropic-make-authentication :login t))
 
+  ;; Show the whole transcript when resuming a session, not just its title.
+  ;; The replay is read from the local transcript, so it costs no API usage.
+  (setopt agent-shell-session-restore-verbosity 'full)
+
   ;; Evil state-specific RET behavior: insert mode = newline, normal mode = send
   ;; (evil-define-key 'insert agent-shell-mode-map (kbd "RET") #'newline)
   ;; (evil-define-key 'normal agent-shell-mode-map (kbd "RET") #'comint-send-input)
