@@ -593,9 +593,6 @@
 ;;; Lit web components: HTML/CSS highlighting inside tagged templates
 ;;; -------------------------------------------------------------------
 
-;; Use the tree-sitter-based JS mode for .js files (Emacs 30 has it built in).
-(add-to-list 'major-mode-remap-alist '(js-mode . js-ts-mode))
-
 (use-package ba-lit
   :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
   :commands ba/lit-register-ts-plugin
@@ -603,11 +600,6 @@
   :init
   (with-eval-after-load 'lsp-javascript
     (ba/lit-register-ts-plugin)))
-
-;; Doom's :lang javascript +lsp wires LSP into js2/rjsx-mode but not
-;; js-ts-mode -- add it here so LSP starts in the tree-sitter mode too.
-(with-eval-after-load 'lsp-mode
-  (add-hook 'js-ts-mode-hook #'lsp-deferred))
 
 ;;; Markdown preview: render YAML frontmatter as a table via pandoc.
 ;;; Doom's default `+markdown-compile-marked' mangles frontmatter into one
