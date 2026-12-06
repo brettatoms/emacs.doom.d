@@ -192,8 +192,6 @@
 (with-eval-after-load 'org
   (setopt org-startup-folded 'fold))
 
-(add-hook 'js2-mode #'rainbow-mode)
-
 (with-eval-after-load 'devdocs
   (map! :leader
         :map devdocs-mode-map
@@ -306,10 +304,6 @@
   (add-to-list 'auto-mode-alist '("\\.ftl.?\\'" . web-mode))
   ;; (add-to-list '+format-on-save-enabled-modes 'html-mode t)
   (add-to-list 'web-mode-engines-alist '("freemarker" . "\\.ftl.?\\'")))
-
-(add-hook 'web-mode (lambda ()
-                      (rainbow-mode)
-                      (setopt +format-with-lsp nil)))
 
 ;; Add cider-edit-jack-in-command to safe local variables list so we don't get a message
 ;; when this variable is in a project's dir locals.
