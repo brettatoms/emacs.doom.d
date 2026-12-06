@@ -41,19 +41,6 @@
 ;; (with-eval-after-load 'ghostel
 ;;   )
 
-(defun ba/switch-to-ghostel (n)
-  "Switch to ghostel buffer N, creating it if needed.
-Mirrors `ba/switch-to-vterm' but delegates to `ghostel', which handles
-buffer reuse via its identity tracker even when title tracking has
-renamed the buffer.
-A freshly created buffer is already in insert state and has not been
-redrawn yet, so `evil-ghostel--insert-state-entry' would fail on a nil
-`ghostel--cursor-pos'.  Only switch state when there is a state to switch."
-  (interactive "p")
-  (ghostel n)
-  (unless (evil-insert-state-p)
-    (evil-insert-state 1)))
-
 (defgroup ba nil
   "Personal utility functions."
   :group 'emacs)
