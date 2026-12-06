@@ -423,7 +423,10 @@
 
   ;; Show the whole transcript when resuming a session, not just its title.
   ;; The replay is read from the local transcript, so it costs no API usage.
-  (setopt agent-shell-session-restore-verbosity 'full))
+  (setopt agent-shell-session-restore-verbosity 'full)
+
+  ;; Draw markdown tables without alternating row backgrounds.
+  (setq agent-shell-markdown-table-zebra-stripe nil))
 
 
 (map! :after agent-shell
