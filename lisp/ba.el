@@ -1,4 +1,4 @@
-;;; ../Nextcloud/doom.d/ba.el -*- lexical-binding: t; -*-
+;;; ba.el --- Personal utility commands -*- lexical-binding: t; -*-
 
 ;; https://emacs.stackexchange.com/questions/13080/reloading-directory-local-variables
 (defun ba/reload-dir-locals-for-current-buffer ()

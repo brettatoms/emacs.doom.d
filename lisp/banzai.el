@@ -99,18 +99,6 @@ its .dir-locals.el apply.  Callable from any buffer."
         (message "Killed banzai REPL"))
     (message "No banzai REPL running")))
 
-(defun banzai-setup-key-bindings ()
-  "Setup key bindings for pendant."
-  (interactive)
-  (map! :leader
-        :n "r b r" 'banzai-system-reset
-        :n "r b s" 'banzai-system-stop
-        :n "r b g" 'banzai-system-go
-        :n "r b j" 'banzai-jack-in
-        :n "r b k" 'banzai-kill-repl
-        ;; :n "r p R" 'pendant-stop-and-go
-        ))
-
 ;; (defun banzai-at-work-setup-key-bindings ()
 ;;   "Setup key bindings for pendant."
 ;;   (interactive)
