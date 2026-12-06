@@ -235,8 +235,9 @@
   (setopt lsp-pylsp-plugins-pycodestyle-enabled nil)
   (setopt lsp-pylsp-plugins-pyflakes-enabled nil)
 
-  ;; Disable lsp-ui mode
-  (add-hook! 'prog-mode (lambda () (lsp-ui-mode nil)))
+  ;; Disable lsp-ui. Doom's lsp module turns it on from `lsp-mode-hook' (and
+  ;; stops `lsp--auto-configure' from doing so), so removing it there is enough.
+  (remove-hook 'lsp-mode-hook #'lsp-ui-mode)
 
   (add-to-list 'lsp-disabled-clients 'semgrep-ls) ;; semgrep-ls kept crashing
   (add-to-list 'lsp-language-id-configuration '(web-mode . "html"))
