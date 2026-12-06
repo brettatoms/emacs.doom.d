@@ -147,24 +147,20 @@
 
       :nv "f o" 'ba/xdg-open)
 
+;; Personal commands; loaded before the bindings and advice below that use them.
+(use-package ba
+  :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
+  :config
+  (map!
+   :leader
+   :nv "o 1" (defun ba/switch-to-ghostel-1 () (interactive) (ba/switch-to-ghostel 1))
+   :nv "o 2" (defun ba/switch-to-ghostel-2 () (interactive) (ba/switch-to-ghostel 2))
+   :nv "o 3" (defun ba/switch-to-ghostel-3 () (interactive) (ba/switch-to-ghostel 3))
+   :nv "o 4" (defun ba/switch-to-ghostel-4 () (interactive) (ba/switch-to-ghostel 4))
+   "b c" #'ba/switch-to-coding-agent-session))
+
 ;; C-g in insert state. corfu-map and yas-keymap outrank the insert-state map,
 ;; so the command has to be bound in those maps too or they swallow the key.
-(defun ba/insert-escape ()
-  "Leave insert state, closing an open popup or snippet on the way out.
-If the corfu list has been navigated into, only close the popup."
-  (interactive)
-  (cond
-   ((and (bound-and-true-p completion-in-region-mode)
-         (boundp 'corfu--index)
-         (>= corfu--index 0))
-    (corfu-quit))
-   (t
-    (when (bound-and-true-p completion-in-region-mode)
-      (corfu-quit))
-    (when (and (fboundp 'yas-active-snippets) (yas-active-snippets))
-      (yas-abort-snippet))
-    (evil-escape))))
-
 (with-eval-after-load 'corfu
   (define-key corfu-map (kbd "C-g") #'ba/insert-escape))
 (with-eval-after-load 'yasnippet
@@ -303,19 +299,7 @@ If the corfu list has been navigated into, only close the popup."
 (with-eval-after-load 'treemacs
   (setopt treemacs-load-them "Idea"))
 
-;; Don't start flymake in untrusted buffers that have no file, such as the
-;; startup *scratch*. Flymake refuses to run most backends there anyway and
-;; warns about it. File buffers are left alone so that always-safe backends
-;; (eglot, lsp) keep working in projects outside `trusted-content'.
-;; This also blocks `SPC t f' and file-less buffers like Org src edit buffers
-;; (`C-c ''). Exempt those here if they ever need flymake.
-(defun ba/flymake-allowed-p (&optional arg)
-  "Return nil if ARG would enable `flymake-mode' in an untrusted,
-file-less buffer."
-  (or buffer-file-name
-      (trusted-content-p)
-      (and (numberp arg) (< arg 1))
-      (and (eq arg 'toggle) (bound-and-true-p flymake-mode))))
+;; Keep flymake out of untrusted, file-less buffers; see `ba/flymake-allowed-p'.
 (advice-add 'flymake-mode :before-while #'ba/flymake-allowed-p)
 
 (with-eval-after-load 'web-mode
@@ -381,17 +365,6 @@ file-less buffer."
 ;; Custom packages, see ./packages.el
 ;;
 
-(use-package ba
-  :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
-  :config
-  (map!
-   :leader
-   :nv "o 1" (defun ba/switch-to-ghostel-1 () (interactive) (ba/switch-to-ghostel 1))
-   :nv "o 2" (defun ba/switch-to-ghostel-2 () (interactive) (ba/switch-to-ghostel 2))
-   :nv "o 3" (defun ba/switch-to-ghostel-3 () (interactive) (ba/switch-to-ghostel 3))
-   :nv "o 4" (defun ba/switch-to-ghostel-4 () (interactive) (ba/switch-to-ghostel 4))
-   "b c" #'ba/switch-to-coding-agent-session))
-
 (use-package banzai
   :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
   :config
@@ -430,23 +403,6 @@ file-less buffer."
   :hook ((find-file . ba/zoxide-add-local)
          (dired-mode . ba/zoxide-add-local))
   :config
-  (defun ba/zoxide-add-local ()
-    "Add `default-directory' to the zoxide database.
-Remote directories are skipped: `zoxide-add' expands the path without
-consulting TRAMP, which would store a literal \"/ssh:host:/path\" string."
-    (unless (file-remote-p default-directory)
-      (zoxide-add)))
-
-  (defvar ba/consult-dir--source-zoxide
-    `( :name "Zoxide"
-       :narrow ?z
-       :category file
-       :face consult-file
-       :history file-name-history
-       :enabled ,(lambda () zoxide-executable)
-       :items ,#'zoxide-query)
-    "Zoxide directory source for `consult-dir'.")
-
   ;; Prepended, not appended: Doom adds three TRAMP/container sources of its
   ;; own, so appending would bury the frecency ranking at the bottom of the list.
   (with-eval-after-load 'consult-dir
@@ -461,10 +417,6 @@ consulting TRAMP, which would store a literal \"/ssh:host:/path\" string."
 ;; global: find-file, M-x and corfu keep the stricter styles, where nothing
 ;; re-ranks the extra matches away.
 (with-eval-after-load 'consult-dir
-  (defun ba/consult-dir-flex-a (fn &rest args)
-    "Apply FN to ARGS with `orderless-flex' added to the matching styles."
-    (let ((orderless-matching-styles (cons 'orderless-flex orderless-matching-styles)))
-      (apply fn args)))
   (advice-add 'consult-dir :around #'ba/consult-dir-flex-a))
 
 (use-package acp)
@@ -578,28 +530,10 @@ consulting TRAMP, which would store a literal \"/ssh:host:/path\" string."
                                                (when (file-exists-p filename)
                                                  (nvm-use-for filename))))))
 
-;; ultra-scroll temporarily raises `scroll-conservatively' to 101 during a
-;; scroll and restores the prior value afterward, but it tracks the saved value
-;; in a single GLOBAL variable.  In buffers that set `scroll-conservatively'
-;; buffer-locally to >=100 (ghostel terminals do, to keep their decoupled point
-;; from triggering a recenter), its save step is skipped (value already >=100)
-;; but the restore step still runs, writing a stale value left over from a prior
-;; scroll in another buffer -- clobbering the local 101 down to a low value.
-;; With a low value, the next forced redisplay (e.g. Claude Code's spinner)
-;; while point is up in scrollback makes Emacs recenter, yanking the window a
-;; half-page toward the top.  Fix: skip only that restore when the current
-;; buffer (where its `setq' lands) has a local value.  The rest of
-;; `ultra-scroll--end-scroll' must still run: it restores the throttled mode
-;; line, which otherwise stays frozen after a scroll.
-;; Reported upstream: https://github.com/jdtsmith/ultra-scroll
-(after! ultra-scroll
-  (defadvice! +ultra-scroll-guard-restore-a (fn win)
-    "Skip ultra-scroll's `scroll-conservatively' restore in buffers that set it locally."
-    :around #'ultra-scroll--end-scroll
-    (let ((ultra-scroll--scroll-conservatively-orig
-           (unless (local-variable-p 'scroll-conservatively)
-             ultra-scroll--scroll-conservatively-orig)))
-      (funcall fn win))))
+;; Keep ghostel's local `scroll-conservatively' from being clobbered by
+;; ultra-scroll; see `ba/ultra-scroll-guard-restore-a'.
+(with-eval-after-load 'ultra-scroll
+  (advice-add 'ultra-scroll--end-scroll :around #'ba/ultra-scroll-guard-restore-a))
 
 (use-package evil-ghostel
   :ensure t
@@ -678,7 +612,7 @@ consulting TRAMP, which would store a literal \"/ssh:host:/path\" string."
 ;;; Markdown preview: render YAML frontmatter as a table via pandoc.
 ;;; Doom's default `+markdown-compile-marked' mangles frontmatter into one
 ;;; giant heading; pandoc + fm-table.lua turns it into a metadata table.
-(after! markdown-mode
+(with-eval-after-load 'markdown-mode
   (defun +my/markdown-compile-pandoc-frontmatter (beg end output-buffer)
     "Compile markdown via pandoc, rendering YAML frontmatter as a table."
     (when (executable-find "pandoc")

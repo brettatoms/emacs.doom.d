@@ -58,7 +58,7 @@ from the repo root:
 emacs -Q --batch \
   --eval '(dolist (d (directory-files "~/.emacs.d/.local/straight/build-31.1/" t "^[^.]")) (add-to-list (quote load-path) d))' \
   -L lisp -l test/ba-agent-shell-test.el -l test/ba-ghostel-test.el \
-  -l test/ba-lit-test.el \
+  -l test/ba-lit-test.el -l test/ba-test.el \
   -f ert-run-tests-batch-and-exit
 ```
 
