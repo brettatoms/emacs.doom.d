@@ -466,8 +466,15 @@
 
 (use-package ba-agent-shell
   :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
-  :commands (ba/agent-shell-in-project ba/agent-shell-show-queue)
-  :hook (agent-shell-mode . ba/agent-shell-keep-input-visible-h))
+  :commands (ba/agent-shell-in-project ba/agent-shell-show-queue
+             ba/agent-shell-line-context)
+  :hook (agent-shell-mode . ba/agent-shell-keep-input-visible-h)
+  :init
+  ;; Carry the current line in as context only when it isn't blank; see
+  ;; `ba/agent-shell-line-context'.  Set here, after :commands defines the
+  ;; function's autoload: `setopt' checks that each source is a function.
+  (setopt agent-shell-context-sources
+          '(files region error ba/agent-shell-line-context)))
 
 ;; Show Claude Code's predicted next prompt, dimmed, at an empty prompt; TAB
 ;; inserts it.  Each prediction costs a request per turn: set

@@ -166,6 +166,21 @@ agent."
             agent)))
     (agent-shell '(4))))
 
+;; agent-shell's `line' context source treats a blank line as context, and
+;; adding context inserts "\n\n" before it, so starting or resuming a shell
+;; from a blank line leaves stray newlines at the prompt.  In a file buffer a
+;; blank line even becomes a file reference.  Skip blank lines instead.
+(defun ba/agent-shell-line-context (context)
+  "Return the current line as agent-shell context, or nil when it is blank.
+A replacement for `line' in `agent-shell-context-sources'.  CONTEXT is
+the alist agent-shell passes a function source, holding `:shell-buffer'."
+  (unless (string-blank-p (buffer-substring-no-properties
+                           (line-beginning-position) (line-end-position)))
+    (agent-shell--get-current-line-context
+     :agent-cwd (when-let* ((shell (map-elt context :shell-buffer)))
+                  (with-current-buffer shell
+                    (agent-shell-cwd))))))
+
 ;; ultra-scroll sets `make-cursor-line-fully-visible' to nil globally, so the
 ;; line being typed can sit half hidden behind the mode line.  Restore it while
 ;; point is in the input area; scrollback keeps ultra-scroll's fast path.
