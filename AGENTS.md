@@ -11,7 +11,7 @@ same files.
 | `init.el` | The `doom!` block — which modules and flags are enabled |
 | `config.el` | Package configuration, settings, keybindings, and hook wiring |
 | `packages.el` | `package!` declarations for third-party packages |
-| `lisp/` | Personal libraries, all Doom-free: `ba.el`, `banzai.el`, `ba-agent-shell.el`, `ba-ghostel.el`, `ba-lit.el`, `claude-eww.el` |
+| `lisp/` | Personal libraries, all Doom-free: `ba.el`, `banzai.el`, `ba-agent-shell.el`, `ba-agent-shell-suggest.el`, `ba-ghostel.el`, `ba-lit.el`, `claude-eww.el` |
 | `test/` | ERT tests for the `lisp/` libraries, one `<library>-test.el` each |
 | `docs/superpowers/` | Local-only design docs and plans; git-ignored, not part of the repo |
 
@@ -59,6 +59,7 @@ emacs -Q --batch \
   --eval '(dolist (d (directory-files "~/.emacs.d/.local/straight/build-31.1/" t "^[^.]")) (add-to-list (quote load-path) d))' \
   -L lisp -l test/ba-agent-shell-test.el -l test/ba-ghostel-test.el \
   -l test/ba-lit-test.el -l test/ba-test.el \
+  -l test/ba-agent-shell-suggest-test.el \
   -f ert-run-tests-batch-and-exit
 ```
 

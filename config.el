@@ -469,6 +469,24 @@
   :commands (ba/agent-shell-in-project ba/agent-shell-show-queue)
   :hook (agent-shell-mode . ba/agent-shell-keep-input-visible-h))
 
+;; Show Claude Code's predicted next prompt, dimmed, at an empty prompt; TAB
+;; inserts it.  Each prediction costs a request per turn: set
+;; `ba/agent-shell-prompt-suggestions' to nil to stop asking for them.
+(use-package ba-agent-shell-suggest
+  :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
+  :after agent-shell
+  :config
+  (advice-add 'acp-make-initialize-request :filter-return
+              #'ba/agent-shell-suggest-add-capability)
+  (advice-add 'agent-shell-anthropic-make-claude-code-config :filter-return
+              #'ba/agent-shell-suggest-wrap-config)
+  ;; evil-collection binds TAB and <tab> in normal state, which outranks the
+  ;; mode map, so bind them there too; elsewhere TAB still navigates.
+  (map! :map agent-shell-mode-map
+        "TAB" #'ba/agent-shell-accept-suggestion-or-next-item
+        :n "TAB" #'ba/agent-shell-accept-suggestion-or-next-item
+        :n "<tab>" #'ba/agent-shell-accept-suggestion-or-next-item))
+
 (map! :leader
       :desc "Agent shell in project" "p A" #'ba/agent-shell-in-project)
 
