@@ -90,6 +90,27 @@
     (insert "x")
     (should-not (ba-suggest-test--shown))))
 
+(ert-deftest ba-suggest-test-emptying-input-reshows-suggestion ()
+  (ba-suggest-test--in-shell
+    (ba-suggest-test--handle (ba-suggest-test--notification "run the tests"))
+    (goto-char (point-max))
+    (insert "xy")
+    (delete-region (ba/agent-shell-suggest--input-start) (point-max))
+    (should (equal (ba-suggest-test--shown) "run the tests"))))
+
+(ert-deftest ba-suggest-test-submitting-forgets-suggestion ()
+  (ba-suggest-test--in-shell
+    (ba-suggest-test--handle (ba-suggest-test--notification "run the tests"))
+    (goto-char (point-max))
+    (insert "do something else\n")
+    ;; Submitting moves the process mark to the end of the input.
+    (set-marker input-start (point-max))
+    (insert-before-markers "response\nClaude> ")
+    (should-not (ba-suggest-test--shown))
+    (insert "x")
+    (delete-region (ba/agent-shell-suggest--input-start) (point-max))
+    (should-not (ba-suggest-test--shown))))
+
 (ert-deftest ba-suggest-test-output-above-prompt-keeps-suggestion ()
   (ba-suggest-test--in-shell
     (ba-suggest-test--handle (ba-suggest-test--notification "run the tests"))
@@ -106,6 +127,15 @@
     (should (equal (buffer-string) "earlier output\nClaude> run the tests"))
     (should (= (point) (point-max)))
     (should-not (ba-suggest-test--shown))))
+
+(ert-deftest ba-suggest-test-deleting-accepted-suggestion-reshows-it ()
+  (ba-suggest-test--in-shell
+    (ba-suggest-test--handle (ba-suggest-test--notification "run the tests"))
+    (ba/agent-shell-accept-suggestion-or-next-item)
+    (delete-region (ba/agent-shell-suggest--input-start) (point-max))
+    (should (equal (ba-suggest-test--shown) "run the tests"))
+    (ba/agent-shell-accept-suggestion-or-next-item)
+    (should (equal (buffer-string) "earlier output\nClaude> run the tests"))))
 
 (ert-deftest ba-suggest-test-tab-above-prompt-navigates ()
   (ba-suggest-test--in-shell

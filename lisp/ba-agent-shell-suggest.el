@@ -39,6 +39,14 @@ shells started after it changes."
   "Face for a suggested prompt shown at an empty agent-shell prompt."
   :group 'ba-agent-shell-suggest)
 
+(defvar-local ba/agent-shell-suggest--text nil
+  "This shell's suggested prompt, or nil.")
+
+(defvar-local ba/agent-shell-suggest--start nil
+  "Marker at the input start the suggestion was made for.
+It follows output inserted above the prompt as the process mark does, so
+a mismatch with the process mark means the prompt was submitted.")
+
 (defvar-local ba/agent-shell-suggest--overlay nil
   "Overlay showing this shell's suggested prompt, or nil.")
 
@@ -68,32 +76,53 @@ valid form; the agent ignores any other value."
   (when-let* ((start (ba/agent-shell-suggest--input-start)))
     (= start (point-max))))
 
-(defun ba/agent-shell-suggest--clear ()
-  "Remove the current shell's suggested prompt."
+(defun ba/agent-shell-suggest--hide ()
+  "Remove the overlay showing the current shell's suggestion, keeping the text."
   (when ba/agent-shell-suggest--overlay
     (delete-overlay ba/agent-shell-suggest--overlay)
-    (setq ba/agent-shell-suggest--overlay nil))
+    (setq ba/agent-shell-suggest--overlay nil)))
+
+(defun ba/agent-shell-suggest--clear ()
+  "Forget the current shell's suggested prompt."
+  (ba/agent-shell-suggest--hide)
+  (when ba/agent-shell-suggest--start
+    (set-marker ba/agent-shell-suggest--start nil))
+  (setq ba/agent-shell-suggest--text nil
+        ba/agent-shell-suggest--start nil)
   (remove-hook 'after-change-functions #'ba/agent-shell-suggest--after-change t))
 
-(defun ba/agent-shell-suggest--after-change (beg _end _length)
-  "Clear the suggestion when the input, which starts at the process mark, changes.
-Output is inserted above the prompt, before BEG could reach the input."
-  (when-let* ((start (ba/agent-shell-suggest--input-start)))
-    (when (>= beg start)
-      (ba/agent-shell-suggest--clear))))
+(defun ba/agent-shell-suggest--update ()
+  "Show the stored suggestion while the input is empty, hide it otherwise.
+Forget it once the prompt it was made for has been submitted."
+  (let ((start (ba/agent-shell-suggest--input-start)))
+    (cond
+     ((not (and start ba/agent-shell-suggest--text
+                (eql start (marker-position ba/agent-shell-suggest--start))))
+      (ba/agent-shell-suggest--clear))
+     ((not (ba/agent-shell-suggest--input-empty-p))
+      (ba/agent-shell-suggest--hide))
+     ((not ba/agent-shell-suggest--overlay)
+      (let ((overlay (make-overlay start start nil t nil))
+            (ghost (propertize ba/agent-shell-suggest--text
+                               'face 'ba/agent-shell-suggestion)))
+        ;; Keep the cursor before the ghost text, as completion-preview does.
+        (add-text-properties 0 1 '(cursor 1) ghost)
+        (overlay-put overlay 'after-string ghost)
+        (setq ba/agent-shell-suggest--overlay overlay))))))
+
+(defun ba/agent-shell-suggest--after-change (_beg _end _length)
+  "Update the suggestion's display after a change to the buffer."
+  (ba/agent-shell-suggest--update))
 
 (defun ba/agent-shell-suggest--show (text)
-  "Show TEXT as the current shell's suggested prompt."
+  "Store TEXT as the current shell's suggested prompt.
+It shows while the input is empty."
   (ba/agent-shell-suggest--clear)
   (when-let* ((start (ba/agent-shell-suggest--input-start)))
-    (when (ba/agent-shell-suggest--input-empty-p)
-      (let ((overlay (make-overlay start start nil t nil)))
-        (let ((ghost (propertize text 'face 'ba/agent-shell-suggestion)))
-          ;; Keep the cursor before the ghost text, as completion-preview does.
-          (add-text-properties 0 1 '(cursor 1) ghost)
-          (overlay-put overlay 'after-string ghost))
-        (setq ba/agent-shell-suggest--overlay overlay)
-        (add-hook 'after-change-functions #'ba/agent-shell-suggest--after-change nil t)))))
+    (setq ba/agent-shell-suggest--text text
+          ba/agent-shell-suggest--start (copy-marker start))
+    (add-hook 'after-change-functions #'ba/agent-shell-suggest--after-change nil t)
+    (ba/agent-shell-suggest--update)))
 
 (defun ba/agent-shell-suggest--text (update)
   "Return the first suggestion's text in UPDATE, or nil when it suggests none."
@@ -138,7 +167,6 @@ Meant as `:filter-return' advice on an agent config maker."
             ((>= (point) (ba/agent-shell-suggest--input-start)))
             (text (substring-no-properties (overlay-get overlay 'after-string))))
       (progn
-        (ba/agent-shell-suggest--clear)
         (goto-char (point-max))
         (insert text))
     (call-interactively #'agent-shell-next-item)))
