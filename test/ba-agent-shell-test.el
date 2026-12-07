@@ -169,6 +169,51 @@ it shows an existing one, or (:toggle) when it toggles."
       (kill-buffer a)
       (kill-buffer b))))
 
+(ert-deftest ba-agent-shell-test-banzai-claude-config ()
+  (let ((config (ba/agent-shell-banzai-claude-config))
+        (stock (agent-shell-anthropic-make-claude-code-config)))
+    (should (eq (map-elt config :identifier) 'banzai-claude))
+    (should (equal (map-elt config :buffer-name) "Claude (sandbox)"))
+    (should (eq (map-elt config :client-maker) (map-elt stock :client-maker)))
+    ;; The stock options survive alongside the added directories.
+    (should (equal (map-nested-elt config '(:session-meta claudeCode options thinking))
+                   (map-nested-elt stock '(:session-meta claudeCode options thinking))))
+    (should (equal (map-nested-elt config '(:session-meta claudeCode options additionalDirectories))
+                   (vconcat (mapcar #'file-truename
+                                    ba/agent-shell-banzai-additional-directories))))
+    ;; ACP sends `_meta' as JSON, so the directories must serialize as an array.
+    (should (string-match-p "\"additionalDirectories\":\\[\""
+                            (json-serialize (map-elt config :session-meta))))
+    ;; Building it leaves the stock config's meta alone.
+    (should-not (map-nested-elt (agent-shell-anthropic-make-claude-code-config)
+                                '(:session-meta claudeCode options additionalDirectories)))))
+
+(ert-deftest ba-agent-shell-test-command-prefix-only-for-banzai-claude ()
+  (with-temp-buffer
+    (setq-local agent-shell--state (list (cons :agent-config '((:identifier . banzai-claude)))))
+    (should (equal (ba/agent-shell-command-prefix (current-buffer)) '("bzc" "--run"))))
+  (with-temp-buffer
+    (setq-local agent-shell--state (list (cons :agent-config '((:identifier . claude-code)))))
+    (should-not (ba/agent-shell-command-prefix (current-buffer))))
+  (with-temp-buffer
+    (should-not (ba/agent-shell-command-prefix (current-buffer)))))
+
+(ert-deftest ba-agent-shell-test-resolve-path-truename-only-for-banzai-claude ()
+  (let* ((real (file-name-as-directory (ba-agent-shell-test--project "real")))
+         (link (directory-file-name (expand-file-name "link" ba-agent-shell-test--root))))
+    (unless (file-symlink-p link)
+      (make-symbolic-link (directory-file-name real) link))
+    (with-temp-buffer
+      (setq-local agent-shell--state (list (cons :agent-config '((:identifier . banzai-claude)))))
+      (should (equal (ba/agent-shell-resolve-path (concat link "/")) real))
+      (should (equal (ba/agent-shell-resolve-path real) real)))
+    (with-temp-buffer
+      (setq-local agent-shell--state (list (cons :agent-config '((:identifier . claude-code)))))
+      (should (equal (ba/agent-shell-resolve-path (concat link "/")) (concat link "/"))))
+    (with-temp-buffer
+      (should (equal (ba/agent-shell-resolve-path link) link))
+      (should-not (ba/agent-shell-resolve-path nil)))))
+
 (defun ba-agent-shell-test--linked-p (text)
   "Return non-nil when TEXT, found in the current buffer, starts a link."
   (save-excursion

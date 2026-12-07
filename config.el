@@ -471,7 +471,8 @@
 (use-package ba-agent-shell
   :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
   :commands (ba/agent-shell-in-project ba/agent-shell-show-queue
-             ba/agent-shell-line-context)
+             ba/agent-shell-line-context ba/agent-shell-command-prefix
+             ba/agent-shell-resolve-path ba/agent-shell-banzai-claude-config)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
          (agent-shell-mode . ba/agent-shell-title-buffer-name-h)
          (agent-shell-mode . ba/agent-shell-linkify-h))
@@ -480,7 +481,14 @@
   ;; `ba/agent-shell-line-context'.  Set here, after :commands defines the
   ;; function's autoload: `setopt' checks that each source is a function.
   (setopt agent-shell-context-sources
-          '(files region error ba/agent-shell-line-context)))
+          '(files region error ba/agent-shell-line-context))
+  ;; Offer the sandboxed `banzai-claude' agent, which ~/devel/banzai's
+  ;; .dir-locals.el selects.  After agent-shell loads, so adding to the configs
+  ;; doesn't replace its default list.
+  (with-eval-after-load 'agent-shell
+    (add-to-list 'agent-shell-agent-configs #'ba/agent-shell-banzai-claude-config t)
+    (setopt agent-shell-command-prefix #'ba/agent-shell-command-prefix
+            agent-shell-path-resolver-function #'ba/agent-shell-resolve-path)))
 
 ;; Show Claude Code's predicted next prompt, dimmed, at an empty prompt; TAB
 ;; inserts it.  Each prediction costs a request per turn: set

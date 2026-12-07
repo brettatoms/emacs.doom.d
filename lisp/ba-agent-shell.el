@@ -4,8 +4,9 @@
 
 ;; Commands and helpers for agent-shell: a picker for a shell's queued
 ;; prompts, a command that starts or reuses a shell for a chosen project,
-;; and hook functions that keep the input line visible, name the buffer
-;; after the session title, and link URLs and file references in output.
+;; hook functions that keep the input line visible, name the buffer after
+;; the session title, and link URLs and file references in output, and a
+;; Claude agent config that runs in the banzai workspace's sandbox.
 ;;
 ;; This file has no Doom dependencies.  Keybindings and hook wiring live in
 ;; config.el.
@@ -206,6 +207,53 @@ the alist agent-shell passes a function source, holding `:shell-buffer'."
   (agent-shell-subscribe-to :shell-buffer (current-buffer)
                             :event 'session-title-changed
                             :on-event #'ba/agent-shell-rename-to-title))
+
+;; `banzai-claude' is Claude Code run inside the banzai workspace's srtbox
+;; sandbox: `ba/agent-shell-command-prefix' starts its agent through
+;; `bzc --run'.  claude-agent-acp takes no --add-dir, so the sibling repos that
+;; `bzc' passes to claude go in the session's `_meta' instead.
+;;
+;; The sandbox hides ~, so a path reaching the workspace through a symlink
+;; under ~ (/home/brett/devel -> /Users/brett/devel) does not exist inside it.
+;; Paths sent to this agent are therefore truenames.
+(defvar ba/agent-shell-banzai-additional-directories
+  '("~/devel/banzai/banzai-polylith" "~/devel/banzai/infrastructure")
+  "Directories a `banzai-claude' session may use, and whose skills it loads.")
+
+(defun ba/agent-shell-banzai-claude-config ()
+  "Return the `banzai-claude' agent config."
+  (let* ((config (copy-alist (agent-shell-anthropic-make-claude-code-config)))
+         (claude-code (map-nested-elt config '(:session-meta claudeCode)))
+         (options (cons (cons 'additionalDirectories
+                              (vconcat (mapcar #'file-truename
+                                               ba/agent-shell-banzai-additional-directories)))
+                        (map-elt claude-code 'options))))
+    (setf (alist-get :identifier config) 'banzai-claude
+          (alist-get :buffer-name config) "Claude (sandbox)"
+          (alist-get :mode-line-name config) "Claude (sandbox)"
+          (alist-get :session-meta config)
+          `((claudeCode . ((options . ,options)
+                           ,@(assq-delete-all 'options (copy-alist claude-code))))))
+    config))
+
+(defun ba/agent-shell-command-prefix (buffer)
+  "Return the command prefix for BUFFER's agent.
+A value for `agent-shell-command-prefix': `banzai-claude' runs through
+`bzc --run', and every other agent runs unwrapped."
+  (when (ba/agent-shell--banzai-claude-p buffer)
+    '("bzc" "--run")))
+
+(defun ba/agent-shell-resolve-path (path)
+  "Return PATH as the current shell's agent should see it.
+A value for `agent-shell-path-resolver-function': the truename for
+`banzai-claude', and PATH unchanged for every other agent."
+  (if (and path (ba/agent-shell--banzai-claude-p (current-buffer)))
+      (file-truename path)
+    path))
+
+(defun ba/agent-shell--banzai-claude-p (buffer)
+  "Return non-nil when BUFFER's shell runs the `banzai-claude' agent."
+  (eq (map-elt (agent-shell-get-config buffer) :identifier) 'banzai-claude))
 
 ;; ultra-scroll sets `make-cursor-line-fully-visible' to nil globally, so the
 ;; line being typed can sit half hidden behind the mode line.  Restore it while
