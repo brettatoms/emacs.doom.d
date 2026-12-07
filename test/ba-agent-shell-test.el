@@ -118,4 +118,55 @@ it shows an existing one, or (:toggle) when it toggles."
             (kill-buffer)))
       (delete-file file))))
 
+;;; ba/agent-shell-title-buffer-name-h
+
+(defun ba-agent-shell-test--titled-shell (dir)
+  "Return a fake Claude shell in DIR with the title hook installed."
+  (with-current-buffer (generate-new-buffer "Claude Agent @ proj")
+    (setq major-mode 'agent-shell-mode)
+    (setq default-directory dir)
+    (setq-local agent-shell--state
+                (agent-shell--make-state :agent-config '((:buffer-name . "Claude"))
+                                         :buffer (current-buffer)))
+    (ba/agent-shell-title-buffer-name-h)
+    (current-buffer)))
+
+(ert-deftest ba-agent-shell-test-title-renames-buffer ()
+  (let ((shell (ba-agent-shell-test--titled-shell
+                (ba-agent-shell-test--project "proj"))))
+    (unwind-protect
+        (with-current-buffer shell
+          (agent-shell--set-session-title "FWA CSV Export")
+          (should (equal (buffer-name) "Claude Agent @ proj: FWA CSV Export"))
+          ;; A later title replaces the earlier one rather than appending.
+          (agent-shell--set-session-title "Contacts table")
+          (should (equal (buffer-name) "Claude Agent @ proj: Contacts table")))
+      (kill-buffer shell))))
+
+(ert-deftest ba-agent-shell-test-title-uses-first-line-truncated ()
+  (let ((shell (ba-agent-shell-test--titled-shell
+                (ba-agent-shell-test--project "proj"))))
+    (unwind-protect
+        (with-current-buffer shell
+          (agent-shell--set-session-title
+           (concat "  " (make-string 60 ?x) "\nsecond line"))
+          (should (equal (buffer-name)
+                         (concat "Claude Agent @ proj: "
+                                 (truncate-string-to-width
+                                  (make-string 60 ?x) 50 nil nil t)))))
+      (kill-buffer shell))))
+
+(ert-deftest ba-agent-shell-test-same-title-shells-get-unique-names ()
+  (let* ((dir (ba-agent-shell-test--project "proj"))
+         (a (ba-agent-shell-test--titled-shell dir))
+         (b (ba-agent-shell-test--titled-shell dir)))
+    (unwind-protect
+        (progn
+          (with-current-buffer a (agent-shell--set-session-title "Same"))
+          (with-current-buffer b (agent-shell--set-session-title "Same"))
+          (should (equal (buffer-name a) "Claude Agent @ proj: Same"))
+          (should (equal (buffer-name b) "Claude Agent @ proj: Same<2>")))
+      (kill-buffer a)
+      (kill-buffer b))))
+
 ;;; ba-agent-shell-test.el ends here
