@@ -1,8 +1,7 @@
 # AGENTS.md
 
 Personal [Doom Emacs](https://github.com/doomemacs/doomemacs) configuration —
-this repo *is* `DOOMDIR`. `~/.doom.d` is a symlink to it, so both paths are the
-same files.
+this repo *is* `DOOMDIR`. Each machine has its own clone at `~/.doom.d`.
 
 ## Layout
 
