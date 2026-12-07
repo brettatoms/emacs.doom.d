@@ -4,8 +4,8 @@
 
 ;; Commands and helpers for agent-shell: a picker for a shell's queued
 ;; prompts, a command that starts or reuses a shell for a chosen project,
-;; and hook functions that keep the input line visible and name the buffer
-;; after the session title.
+;; and hook functions that keep the input line visible, name the buffer
+;; after the session title, and link URLs and file references in output.
 ;;
 ;; This file has no Doom dependencies.  Keybindings and hook wiring live in
 ;; config.el.
@@ -13,6 +13,7 @@
 ;;; Code:
 
 (require 'agent-shell)
+(require 'goto-addr)
 (require 'project)
 
 (declare-function evil-insert-state "evil-states")
@@ -216,6 +217,104 @@ the alist agent-shell passes a function source, holding `:shell-buffer'."
                 (with-current-buffer (window-buffer window)
                   (when-let* ((proc (get-buffer-process (current-buffer))))
                     (>= (window-point window) (process-mark proc)))))))
+
+;; agent-shell links URLs and `path:line' references only in rendered replies.
+;; Link them everywhere else too (tool output, notices, submitted prompts),
+;; except in the input being typed, where opening a link is not wanted.
+;;
+;; URLs are found as goto-address finds them, but not with
+;; `goto-address-fontify': it signals an error when thingatpt finds no URL
+;; where its regexp matched, as at the destination of a raw `[url](url)', and
+;; an error here also stops font-lock for the chunk.  File references are found
+;; and opened with agent-shell's own functions, so they behave as in replies.
+
+;; goto-address binds RET only in read-only buffers, which agent-shell's aren't.
+(defvar-keymap ba/agent-shell-url-keymap
+  :doc "Keymap on URLs linked by `ba/agent-shell-linkify'."
+  :parent goto-address-highlight-keymap
+  "RET" #'goto-address-at-point)
+
+(defvar-keymap ba/agent-shell-file-reference-keymap
+  :doc "Keymap on file references linked by `ba/agent-shell-linkify'."
+  "RET" #'ba/agent-shell-open-file-reference
+  "<mouse-2>" #'ba/agent-shell-open-file-reference)
+
+(defun ba/agent-shell-open-file-reference (&optional event)
+  "Open the file reference at point, or at mouse EVENT, at its line."
+  (interactive (list last-nonmenu-event))
+  (when (mouse-event-p event)
+    (posn-set-point (event-end event)))
+  (agent-shell-markdown--open-local-link
+   (or (get-char-property (point) 'ba/agent-shell-file-reference)
+       (user-error "No file reference at point"))))
+
+(defun ba/agent-shell--linked-p (start end)
+  "Return non-nil when any of START to END is already a link."
+  (or (text-property-not-all start end 'agent-shell-markdown-url nil)
+      (seq-some (lambda (ov) (overlay-get ov 'ba/agent-shell-link))
+                (overlays-in start end))))
+
+(defun ba/agent-shell--make-link (start end keymap help &rest props)
+  "Make START to END a link using KEYMAP, described by HELP.
+PROPS are more overlay properties, as alternating names and values."
+  (let ((ov (make-overlay start end)))
+    (overlay-put ov 'face goto-address-url-face)
+    (overlay-put ov 'mouse-face goto-address-url-mouse-face)
+    (overlay-put ov 'follow-link t)
+    (overlay-put ov 'keymap keymap)
+    (overlay-put ov 'help-echo help)
+    (overlay-put ov 'evaporate t)
+    (overlay-put ov 'ba/agent-shell-link t)
+    (while props
+      (overlay-put ov (pop props) (pop props)))))
+
+(defun ba/agent-shell--link-urls (start end)
+  "Link the URLs between START and END."
+  (goto-char start)
+  (while (re-search-forward goto-address-url-regexp end t)
+    (when-let* ((bounds (save-excursion
+                          (goto-char (match-beginning 0))
+                          (bounds-of-thing-at-point 'url)))
+                ((not (ba/agent-shell--linked-p (car bounds) (cdr bounds)))))
+      (ba/agent-shell--make-link (car bounds) (cdr bounds) ba/agent-shell-url-keymap
+                                 "RET, mouse-1: follow URL"
+                                 'goto-address t))))
+
+(defun ba/agent-shell--link-file-references (start end)
+  "Link the `path:line' references between START and END to existing files."
+  (save-restriction
+    ;; The search has no bound of its own.
+    (narrow-to-region start end)
+    (goto-char start)
+    (let ((case-fold-search nil))
+      (while-let ((ref (agent-shell-markdown--search-file-reference)))
+        (let ((text (buffer-substring-no-properties (car ref) (cdr ref))))
+          ;; A word char right after the number makes it part of a word.
+          (when (and (not (looking-at-p "[[:alnum:]_]"))
+                     (not (ba/agent-shell--linked-p (car ref) (cdr ref)))
+                     (agent-shell-markdown--parse-local-link text))
+            (ba/agent-shell--make-link (car ref) (cdr ref)
+                                       ba/agent-shell-file-reference-keymap
+                                       (concat "RET, mouse-1: open " text)
+                                       'ba/agent-shell-file-reference text)))))))
+
+(defun ba/agent-shell-linkify (start end)
+  "Link URLs and file references on the lines between START and END.
+A jit-lock function.  Leaves alone the input area and links agent-shell
+already rendered, so those keep agent-shell's own RET and mouse handling."
+  (let* ((proc (get-buffer-process (current-buffer)))
+         (start (save-excursion (goto-char start) (line-beginning-position)))
+         (end (save-excursion (goto-char end) (line-end-position)))
+         (end (if proc (min end (process-mark proc)) end)))
+    (when (< start end)
+      (remove-overlays start end 'ba/agent-shell-link t)
+      (save-excursion
+        (ba/agent-shell--link-urls start end)
+        (ba/agent-shell--link-file-references start end)))))
+
+(defun ba/agent-shell-linkify-h ()
+  "Link URLs and file references in this shell's output and submitted prompts."
+  (jit-lock-register #'ba/agent-shell-linkify))
 
 (provide 'ba-agent-shell)
 

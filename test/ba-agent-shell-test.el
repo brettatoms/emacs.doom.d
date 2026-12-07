@@ -169,4 +169,85 @@ it shows an existing one, or (:toggle) when it toggles."
       (kill-buffer a)
       (kill-buffer b))))
 
+(defun ba-agent-shell-test--linked-p (text)
+  "Return non-nil when TEXT, found in the current buffer, starts a link."
+  (save-excursion
+    (goto-char (point-min))
+    (search-forward text)
+    (seq-some (lambda (ov) (overlay-get ov 'ba/agent-shell-link))
+              (overlays-at (match-beginning 0)))))
+
+(ert-deftest ba-agent-shell-test-linkify-skips-input-and-rendered-links ()
+  (with-temp-buffer
+    (let ((proc (make-pipe-process :name "ba-agent-shell-test" :buffer (current-buffer)
+                                   :noquery t)))
+      (unwind-protect
+          (progn
+            (insert "tool output https://output.example/x\n"
+                    "reply " (propertize "https://rendered.example"
+                                         'agent-shell-markdown-url "https://rendered.example")
+                    "\n"
+                    "Claude> " (propertize "see https://prompt.example"
+                                           'font-lock-face 'comint-highlight-input)
+                    "\nClaude> ")
+            (set-marker (process-mark proc) (point))
+            (insert "https://typing.example")
+            (ba/agent-shell-linkify (point-min) (point-max))
+            (should (ba-agent-shell-test--linked-p "https://output.example/x"))
+            (should (ba-agent-shell-test--linked-p "https://prompt.example"))
+            (should-not (ba-agent-shell-test--linked-p "https://rendered.example"))
+            (should-not (ba-agent-shell-test--linked-p "https://typing.example"))
+            ;; RET opens a link even though the buffer itself isn't read-only.
+            (goto-char (point-min))
+            (search-forward "https://output")
+            (should (eq (key-binding (kbd "RET")) #'goto-address-at-point)))
+        (delete-process proc)))))
+
+(ert-deftest ba-agent-shell-test-linkify-survives-raw-markdown-link ()
+  ;; thingatpt finds no URL at the destination of `[url](url)'; the other URLs
+  ;; on the line are still linked.
+  (with-temp-buffer
+    (insert "see [https://a.example/x](https://a.example/x) and https://b.example\n")
+    (ba/agent-shell-linkify (point-min) (point-max))
+    (should (ba-agent-shell-test--linked-p "https://a.example/x"))
+    (should (ba-agent-shell-test--linked-p "https://b.example"))))
+
+(ert-deftest ba-agent-shell-test-linkify-file-references ()
+  (let* ((dir (ba-agent-shell-test--project "refs"))
+         (file (expand-file-name "sample.txt" dir)))
+    (with-temp-file file (insert "one\ntwo\nthree\nfour\n"))
+    (with-temp-buffer
+      (setq default-directory dir)
+      (let ((proc (make-pipe-process :name "ba-agent-shell-test" :buffer (current-buffer)
+                                     :noquery t)))
+        (unwind-protect
+            (progn
+              (insert "grep: sample.txt:3:three\n"
+                      "at 12:30 see missing.txt:4 or sample.txt\n"
+                      "reply " (propertize "sample.txt:4"
+                                           'agent-shell-markdown-url "sample.txt:4")
+                      "\nClaude> ")
+              (set-marker (process-mark proc) (point))
+              (insert "sample.txt:2")
+              (ba/agent-shell-linkify (point-min) (point-max))
+              (should (ba-agent-shell-test--linked-p "sample.txt:3"))
+              ;; Not files, missing files, bare paths, agent-shell's own links,
+              ;; and the input being typed are all left alone.
+              (should-not (ba-agent-shell-test--linked-p "12:30"))
+              (should-not (ba-agent-shell-test--linked-p "missing.txt:4"))
+              (should-not (ba-agent-shell-test--linked-p "sample.txt\n"))
+              (should-not (ba-agent-shell-test--linked-p "sample.txt:4"))
+              (should-not (ba-agent-shell-test--linked-p "sample.txt:2"))
+              ;; RET opens the file at the referenced line.
+              (goto-char (point-min))
+              (search-forward "sample.txt:3")
+              (goto-char (match-beginning 0))
+              (should (eq (key-binding (kbd "RET")) #'ba/agent-shell-open-file-reference))
+              (ba/agent-shell-open-file-reference)
+              (should (equal (buffer-file-name (window-buffer)) file))
+              (should (= (line-number-at-pos (window-point)) 3)))
+          (delete-process proc)
+          (when-let* ((buf (find-buffer-visiting file)))
+            (kill-buffer buf)))))))
+
 ;;; ba-agent-shell-test.el ends here

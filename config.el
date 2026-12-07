@@ -473,7 +473,8 @@
   :commands (ba/agent-shell-in-project ba/agent-shell-show-queue
              ba/agent-shell-line-context)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
-         (agent-shell-mode . ba/agent-shell-title-buffer-name-h))
+         (agent-shell-mode . ba/agent-shell-title-buffer-name-h)
+         (agent-shell-mode . ba/agent-shell-linkify-h))
   :init
   ;; Carry the current line in as context only when it isn't blank; see
   ;; `ba/agent-shell-line-context'.  Set here, after :commands defines the
