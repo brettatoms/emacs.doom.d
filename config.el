@@ -503,7 +503,13 @@
   (with-eval-after-load 'agent-shell
     (add-to-list 'agent-shell-agent-configs #'ba/agent-shell-banzai-claude-config t)
     (setopt agent-shell-command-prefix #'ba/agent-shell-command-prefix
-            agent-shell-path-resolver-function #'ba/agent-shell-resolve-path)))
+            agent-shell-path-resolver-function #'ba/agent-shell-resolve-path))
+  :config
+  ;; Doom turns off evil-collection's normal-state RET submit, so RET there
+  ;; only moves the cursor.  Submit from the input area; elsewhere RET is
+  ;; unchanged.
+  (map! :map agent-shell-mode-map
+        :n "RET" ba/agent-shell-submit-in-input))
 
 ;; Show Claude Code's predicted next prompt, dimmed, at an empty prompt; TAB
 ;; inserts it.  Each prediction costs a request per turn: set

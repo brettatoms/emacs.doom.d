@@ -266,6 +266,17 @@ A value for `agent-shell-path-resolver-function': the truename for
                   (when-let* ((proc (get-buffer-process (current-buffer))))
                     (>= (window-point window) (process-mark proc)))))))
 
+(defun ba/agent-shell-in-input-p ()
+  "Return non-nil when point is in the current shell's input area."
+  (when-let* ((proc (get-buffer-process (current-buffer))))
+    (>= (point) (process-mark proc))))
+
+(defvar ba/agent-shell-submit-in-input
+  `(menu-item "" agent-shell-submit
+              :filter ,(lambda (cmd) (and (ba/agent-shell-in-input-p) cmd)))
+  "Key definition for `agent-shell-submit' that applies only in the input area.
+Elsewhere it is undefined, so the key falls through to its other bindings.")
+
 ;; agent-shell links URLs and `path:line' references only in rendered replies.
 ;; Link them everywhere else too (tool output, notices, submitted prompts),
 ;; except in the input being typed, where opening a link is not wanted.

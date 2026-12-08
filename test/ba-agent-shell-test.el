@@ -295,4 +295,22 @@ it shows an existing one, or (:toggle) when it toggles."
           (when-let* ((buf (find-buffer-visiting file)))
             (kill-buffer buf)))))))
 
+(ert-deftest ba-agent-shell-test-submit-in-input-only ()
+  (with-temp-buffer
+    (let ((proc (make-pipe-process :name "ba-agent-shell-test" :buffer (current-buffer)
+                                   :noquery t))
+          (map (make-sparse-keymap)))
+      (unwind-protect
+          (progn
+            (insert "reply\nClaude> ")
+            (set-marker (process-mark proc) (point))
+            (insert "a prompt")
+            (define-key map (kbd "RET") ba/agent-shell-submit-in-input)
+            (use-local-map map)
+            (should (eq (key-binding (kbd "RET")) #'agent-shell-submit))
+            ;; Above the prompt the binding is undefined, so RET falls through.
+            (goto-char (point-min))
+            (should (eq (key-binding (kbd "RET")) #'newline)))
+        (delete-process proc)))))
+
 ;;; ba-agent-shell-test.el ends here
