@@ -169,7 +169,21 @@
   (evil-define-key* '(insert replace) 'global (kbd "C-g") #'ba/insert-escape))
 
 (load-theme 'doom-spacegrey :no-confirm)
-(setopt solaire-global-mode t)
+
+;; Darker background than the theme's #2b303b, for more contrast with the text.
+;; org-hide's foreground has to match the background or hidden text shows.
+;; The current line is highlighted only in the selected window, which marks
+;; the window that has focus; Doom's per-window hl-line draws the other
+;; windows' lines with `hl-line-nonselected'.
+(custom-set-faces
+ '(default ((t (:background "#232830"))))
+ '(org-hide ((t (:foreground "#232830"))))
+ '(hl-line ((t (:background "#1c2026"))))
+ '(hl-line-nonselected ((t (:inherit nil)))))
+
+;; agent-shell derives from comint-mode, which Doom leaves out of the
+;; current-line highlight.
+(add-to-list 'global-hl-line-modes 'agent-shell-mode t)
 
 ;; Doom overrides `projectile-dirconfig-file' so a `.project' file can hold the
 ;; ignore/keep rules, but its override takes no arguments while projectile now
@@ -206,8 +220,9 @@
 
 ;; (add-hook 'prog-mode-hook (lambda () (rainbow-delk)))
 
-(with-eval-after-load 'envrc
-  (setopt envrc-global-mode t))
+;; At startup, not Doom's first file visit: an agent-shell started before any
+;; file is opened would otherwise launch its agent without the direnv env.
+(envrc-global-mode 1)
 
 (with-eval-after-load 'yasnippet
   ;; TODO: Should we set the doom-snippets-dir instead?
