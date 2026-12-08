@@ -65,7 +65,7 @@
         ;; +light
         )
 
-       nav-flash         ; blink the current line after jumping
+       ;;nav-flash         ; blink the current line after jumping
        ;;neotree           ; a project drawer, like NERDTree for vim
        ophints           ; display visual hints when editing in evil
        (popup            ; tame sudden yet inevitable temporary windows

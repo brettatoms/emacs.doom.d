@@ -7,6 +7,10 @@
 ;; (package! builtin-package :disable t)
 (package! prettier-js)
 
+;; Doom's ui/doom module enables solaire on theme load. It shades buffers by
+;; whether they visit a file, not by focus, so it's turned off.
+(package! solaire-mode :disable t)
+
 ;; (package! paren-face :recipe (:host github :repo "tarsius/paren-face"))
 (package! parenthesis-face
   :recipe (:host github
