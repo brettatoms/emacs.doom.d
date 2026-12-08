@@ -185,6 +185,15 @@
 ;; current-line highlight.
 (add-to-list 'global-hl-line-modes 'agent-shell-mode t)
 
+;; Where ~/devel is a symlink, `find-file-visit-truename' resolves it, so
+;; projectile and recentf record paths under both spellings.  Abbreviate the
+;; resolved path back to ~/devel.
+(let ((devel (expand-file-name "~/devel/"))
+      (real (file-truename "~/devel/")))
+  (unless (string= devel real)
+    (add-to-list 'directory-abbrev-alist
+                 (cons (concat "\\`" (regexp-quote real)) devel))))
+
 ;; Doom overrides `projectile-dirconfig-file' so a `.project' file can hold the
 ;; ignore/keep rules, but its override takes no arguments while projectile now
 ;; passes a project root. Drop it: rules live in `.projectile'. `.project' is
