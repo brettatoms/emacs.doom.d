@@ -84,40 +84,6 @@ it shows an existing one, or (:toggle) when it toggles."
          (a (ba-agent-shell-test--shell "a" a-dir)))
     (should (equal (ba-agent-shell-test--run a a-dir) (list :start a-dir)))))
 
-;;; ba/agent-shell-line-context
-
-(defun ba-agent-shell-test--context-on (content)
-  "Return what `agent-shell--context' gives on a line holding CONTENT."
-  (with-temp-buffer
-    (insert content)
-    (goto-char (point-min))
-    (let ((agent-shell-context-sources '(files region error ba/agent-shell-line-context)))
-      (agent-shell--context))))
-
-(ert-deftest ba-agent-shell-test-line-context-skips-blank-lines ()
-  ;; agent-shell skips a source that isn't a function, which would pass this
-  ;; test without running anything.
-  (should (fboundp 'ba/agent-shell-line-context))
-  (should-not (ba-agent-shell-test--context-on ""))
-  (should-not (ba-agent-shell-test--context-on "   \t")))
-
-(ert-deftest ba-agent-shell-test-line-context-keeps-text-lines ()
-  (should (equal (ba-agent-shell-test--context-on "hello world") "hello world")))
-
-(ert-deftest ba-agent-shell-test-line-context-skips-blank-line-in-file ()
-  ;; agent-shell's own helper returns a file reference here, even though the
-  ;; line is empty.
-  (let ((file (make-temp-file "ba-line-context" nil ".txt" "one\n\nthree\n")))
-    (unwind-protect
-        (with-current-buffer (find-file-noselect file)
-          (unwind-protect
-              (progn
-                (goto-char (point-min))
-                (forward-line 1)
-                (should-not (ba/agent-shell-line-context nil)))
-            (kill-buffer)))
-      (delete-file file))))
-
 (ert-deftest ba-agent-shell-test-banzai-claude-config ()
   (let ((config (ba/agent-shell-banzai-claude-config))
         (stock (agent-shell-anthropic-make-claude-code-config)))

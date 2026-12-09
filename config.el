@@ -453,14 +453,36 @@
 
   (setopt agent-shell-session-restore-verbosity 'full)
 
+  ;; A new shell starts with an empty prompt unless there's a region, dired
+  ;; files, or an error at point.  The default `line' source fills the prompt
+  ;; with whatever line point was on.
+  (setopt agent-shell-context-sources '(files region error))
+
   ;; Draw markdown tables without alternating row backgrounds.
-  (setq agent-shell-markdown-table-zebra-stripe nil))
+  (setq agent-shell-markdown-table-zebra-stripe nil)
+
+  ;; An error's Details button opens *acp error*: show it as a bottom popup
+  ;; that q or ESC closes.  The buffer gets `special-mode', which binds q,
+  ;; before it is displayed; switching modes afterwards would drop the
+  ;; popup's buffer-local state.
+  (set-popup-rule! "^\\*acp error\\*$" :size 0.3 :select t :quit t :ttl 0)
+  (defun ba/agent-shell-error-buffer-special-mode-a (&rest _)
+    "Create the *acp error* buffer in `special-mode'."
+    (with-current-buffer (get-buffer-create "*acp error*")
+      (unless (derived-mode-p 'special-mode)
+        (special-mode))))
+  (advice-add 'agent-shell--view-as-error :before
+              #'ba/agent-shell-error-buffer-special-mode-a))
 
 
 (map! :after agent-shell
       :map agent-shell-mode-map
       :i "C-k" #'kill-line
-      :i "C-d" #'delete-char)
+      :i "C-d" #'delete-char
+      ;; evil-collection's comint setup puts input history on the arrows;
+      ;; keep them moving between lines.  History stays on M-p/M-n.
+      :i "<up>" #'previous-line
+      :i "<down>" #'next-line)
 
 ;; evil-collection binds 15 agent-shell commands under `g', which crowds the
 ;; which-key popup.  Skip them for agent-shell only and use the local leader.
@@ -502,17 +524,12 @@
 (use-package ba-agent-shell
   :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
   :commands (ba/agent-shell-in-project ba/agent-shell-show-queue
-             ba/agent-shell-copy-dwim ba/agent-shell-line-context
+             ba/agent-shell-copy-dwim
              ba/agent-shell-command-prefix ba/agent-shell-resolve-path
              ba/agent-shell-banzai-claude-config)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
          (agent-shell-mode . ba/agent-shell-linkify-h))
   :init
-  ;; Carry the current line in as context only when it isn't blank; see
-  ;; `ba/agent-shell-line-context'.  Set here, after :commands defines the
-  ;; function's autoload: `setopt' checks that each source is a function.
-  (setopt agent-shell-context-sources
-          '(files region error ba/agent-shell-line-context))
   ;; Offer the sandboxed `banzai-claude' agent, which ~/devel/banzai's
   ;; .dir-locals.el selects.  After agent-shell loads, so adding to the configs
   ;; doesn't replace its default list.
