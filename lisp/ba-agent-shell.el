@@ -277,6 +277,13 @@ A value for `agent-shell-path-resolver-function': the truename for
   "Key definition for `agent-shell-submit' that applies only in the input area.
 Elsewhere it is undefined, so the key falls through to its other bindings.")
 
+(defun ba/agent-shell-copy-dwim ()
+  "Copy the last agent output from the input area, else the code block at point."
+  (interactive)
+  (if (ba/agent-shell-in-input-p)
+      (agent-shell-copy-last-output)
+    (agent-shell-copy-source-block-at-point)))
+
 ;; agent-shell links URLs and `path:line' references only in rendered replies.
 ;; Link them everywhere else too (tool output, notices, submitted prompts),
 ;; except in the input being typed, where opening a link is not wanted.

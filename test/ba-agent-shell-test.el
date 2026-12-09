@@ -313,4 +313,23 @@ it shows an existing one, or (:toggle) when it toggles."
             (should (eq (key-binding (kbd "RET")) #'newline)))
         (delete-process proc)))))
 
+(ert-deftest ba-agent-shell-test-copy-dwim ()
+  (with-temp-buffer
+    (let ((proc (make-pipe-process :name "ba-agent-shell-test" :buffer (current-buffer)
+                                   :noquery t))
+          (called nil))
+      (unwind-protect
+          (cl-letf (((symbol-function 'agent-shell-copy-last-output)
+                     (lambda () (push 'last-output called)))
+                    ((symbol-function 'agent-shell-copy-source-block-at-point)
+                     (lambda (&optional _pos) (push 'source-block called))))
+            (insert "reply\nClaude> ")
+            (set-marker (process-mark proc) (point))
+            (insert "a prompt")
+            (ba/agent-shell-copy-dwim)
+            (goto-char (point-min))
+            (ba/agent-shell-copy-dwim)
+            (should (equal (nreverse called) '(last-output source-block))))
+        (delete-process proc)))))
+
 ;;; ba-agent-shell-test.el ends here

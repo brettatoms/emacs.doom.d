@@ -482,10 +482,17 @@
       :desc "Reload"          "r" #'agent-shell-reload
       :desc "Restart"         "R" #'agent-shell-restart
       :desc "Fork"            "F" #'agent-shell-fork
-      :desc "Copy session ID" "y" #'agent-shell-copy-session-id
-      :desc "Compose prompt"  "c" #'agent-shell-prompt-compose
+      :desc "Compose prompt"  "e" #'agent-shell-prompt-compose
       :desc "Show queue"      "q" #'ba/agent-shell-show-queue
-      :desc "Transcript"      "t" #'agent-shell-open-transcript)
+      :desc "Transcript"      "t" #'agent-shell-open-transcript
+      (:prefix ("c" . "copy")
+       :desc "DWIM"           "c" #'ba/agent-shell-copy-dwim
+       :desc "Last output"    "l" #'agent-shell-copy-last-output
+       :desc "As markdown"    "m" #'agent-shell-copy-as-markdown
+       :desc "Source block"   "s" #'agent-shell-copy-source-block-at-point
+       :desc "Link URL"       "u" #'agent-shell-copy-link-url-at-point
+       :desc "Blockquote"     "q" #'agent-shell-markdown-copy-blockquote-at-point
+       :desc "Session ID"     "i" #'agent-shell-copy-session-id))
 
 ;; Lets a project's .dir-locals.el choose its agent for `SPC p A' without an
 ;; unsafe-variable prompt.  Set here and not in ba-agent-shell, because buffers
@@ -495,7 +502,7 @@
 (use-package ba-agent-shell
   :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
   :commands (ba/agent-shell-in-project ba/agent-shell-show-queue
-             ba/agent-shell-line-context ba/agent-shell-command-prefix
+             ba/agent-shell-copy-dwim ba/agent-shell-line-context ba/agent-shell-command-prefix
              ba/agent-shell-resolve-path ba/agent-shell-banzai-claude-config)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
          (agent-shell-mode . ba/agent-shell-title-buffer-name-h)
