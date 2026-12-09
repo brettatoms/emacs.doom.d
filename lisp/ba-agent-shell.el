@@ -4,9 +4,9 @@
 
 ;; Commands and helpers for agent-shell: a picker for a shell's queued
 ;; prompts, a command that starts or reuses a shell for a chosen project,
-;; hook functions that keep the input line visible, name the buffer after
-;; the session title, and link URLs and file references in output, and a
-;; Claude agent config that runs in the banzai workspace's sandbox.
+;; hook functions that keep the input line visible and link URLs and file
+;; references in output, and a Claude agent config that runs in the banzai
+;; workspace's sandbox.
 ;;
 ;; This file has no Doom dependencies.  Keybindings and hook wiring live in
 ;; config.el.
@@ -183,30 +183,6 @@ the alist agent-shell passes a function source, holding `:shell-buffer'."
      :agent-cwd (when-let* ((shell (map-elt context :shell-buffer)))
                   (with-current-buffer shell
                     (agent-shell-cwd))))))
-
-;; agent-shell names a shell after its agent and project only, so shells in one
-;; project differ only by <N>.  Append the session title, which starts as the
-;; first prompt and is replaced when the agent sends its own summary.
-(defun ba/agent-shell--titled-buffer-name (title)
-  "Return the current shell's buffer name with TITLE's first line appended."
-  (let ((base (agent-shell--format-buffer-name
-               (map-nested-elt agent-shell--state '(:agent-config :buffer-name))
-               (agent-shell--project-name)))
-        (line (string-trim (car (split-string (string-trim title) "\n")))))
-    (if (string-empty-p line)
-        base
-      (format "%s: %s" base (truncate-string-to-width line 50 nil nil t)))))
-
-(defun ba/agent-shell-rename-to-title (event)
-  "Rename the current shell buffer after the session title in EVENT."
-  (when-let* ((title (map-nested-elt event '(:data :title))))
-    (rename-buffer (ba/agent-shell--titled-buffer-name title) t)))
-
-(defun ba/agent-shell-title-buffer-name-h ()
-  "Rename this shell's buffer whenever its session title changes."
-  (agent-shell-subscribe-to :shell-buffer (current-buffer)
-                            :event 'session-title-changed
-                            :on-event #'ba/agent-shell-rename-to-title))
 
 ;; `banzai-claude' is Claude Code run inside the banzai workspace's srtbox
 ;; sandbox: `ba/agent-shell-command-prefix' starts its agent through

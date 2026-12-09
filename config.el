@@ -502,10 +502,10 @@
 (use-package ba-agent-shell
   :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
   :commands (ba/agent-shell-in-project ba/agent-shell-show-queue
-             ba/agent-shell-copy-dwim ba/agent-shell-line-context ba/agent-shell-command-prefix
-             ba/agent-shell-resolve-path ba/agent-shell-banzai-claude-config)
+             ba/agent-shell-copy-dwim ba/agent-shell-line-context
+             ba/agent-shell-command-prefix ba/agent-shell-resolve-path
+             ba/agent-shell-banzai-claude-config)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
-         (agent-shell-mode . ba/agent-shell-title-buffer-name-h)
          (agent-shell-mode . ba/agent-shell-linkify-h))
   :init
   ;; Carry the current line in as context only when it isn't blank; see
