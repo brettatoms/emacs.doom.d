@@ -113,6 +113,15 @@ it shows an existing one, or (:toggle) when it toggles."
   (with-temp-buffer
     (should-not (ba/agent-shell-command-prefix (current-buffer)))))
 
+(ert-deftest ba-agent-shell-test-hide-container-indicator ()
+  (let ((agent-shell-command-prefix #'ba/agent-shell-command-prefix))
+    (with-temp-buffer
+      (setq-local agent-shell--state (list (cons :agent-config '((:identifier . banzai-claude)))))
+      (should-not (ba/agent-shell-hide-container-indicator-a
+                   (lambda () agent-shell-command-prefix))))
+    ;; The prefix used to start agents is left alone.
+    (should (eq agent-shell-command-prefix #'ba/agent-shell-command-prefix))))
+
 (ert-deftest ba-agent-shell-test-resolve-path-truename-only-for-banzai-claude ()
   (let* ((real (file-name-as-directory (ba-agent-shell-test--project "real")))
          (link (directory-file-name (expand-file-name "link" ba-agent-shell-test--root))))

@@ -212,6 +212,30 @@
           ;; all-the-icons-scale-factor 1.1
           ))
 
+;; agent-shell buffers get a short mode line: the buffer name on the left and
+;; agent-shell's model, mode, and context segment (in misc-info) on the right.
+;; Size, position, major mode, and process state say little about a shell.
+(with-eval-after-load 'doom-modeline
+  (doom-modeline-def-modeline 'agent-shell
+    '(bar workspace-name window-number modals matches buffer-info-simple)
+    '(misc-info))
+  (add-to-list 'doom-modeline-mode-alist '(agent-shell-mode . agent-shell))
+  ;; doom-modeline renders the right side with `format-mode-line' and then
+  ;; returns it for redisplay to format again, which drops a literal `%' and
+  ;; the character after it ("(7%)" shows as "(7").  Escape it once more.
+  (defun ba/doom-modeline-escape-rhs-a (parts)
+    "Escape `%' in the rendered right side, the last of PARTS."
+    (append (butlast parts)
+            (list (string-replace "%" "%%" (car (last parts))))))
+  (advice-add 'doom-modeline-format--agent-shell :filter-return
+              #'ba/doom-modeline-escape-rhs-a))
+
+;; The `matches' segment shows the buffer size when there is nothing to match.
+(defun ba/agent-shell-hide-buffer-size-h ()
+  "Hide the buffer size from this buffer's mode line."
+  (setq-local size-indication-mode nil))
+(add-hook 'agent-shell-mode-hook #'ba/agent-shell-hide-buffer-size-h)
+
 (with-eval-after-load 'org
   (setopt org-startup-folded 'fold))
 
@@ -461,6 +485,10 @@
   ;; Draw markdown tables without alternating row backgrounds.
   (setq agent-shell-markdown-table-zebra-stripe nil)
 
+  ;; No header banner.  With no header, agent-shell shows model, thought
+  ;; level, mode, and context usage in `mode-line-misc-info' instead.
+  (setopt agent-shell-header-style nil)
+
   ;; An error's Details button opens *acp error*: show it as a bottom popup
   ;; that q or ESC closes.  The buffer gets `special-mode', which binds q,
   ;; before it is displayed; switching modes afterwards would drop the
@@ -526,7 +554,8 @@
   :commands (ba/agent-shell-in-project ba/agent-shell-show-queue
              ba/agent-shell-copy-dwim
              ba/agent-shell-command-prefix ba/agent-shell-resolve-path
-             ba/agent-shell-banzai-claude-config)
+             ba/agent-shell-banzai-claude-config
+             ba/agent-shell-hide-container-indicator-a)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
          (agent-shell-mode . ba/agent-shell-linkify-h))
   :init
@@ -536,7 +565,9 @@
   (with-eval-after-load 'agent-shell
     (add-to-list 'agent-shell-agent-configs #'ba/agent-shell-banzai-claude-config t)
     (setopt agent-shell-command-prefix #'ba/agent-shell-command-prefix
-            agent-shell-path-resolver-function #'ba/agent-shell-resolve-path))
+            agent-shell-path-resolver-function #'ba/agent-shell-resolve-path)
+    (advice-add 'agent-shell--mode-line-format :around
+                #'ba/agent-shell-hide-container-indicator-a))
   :config
   ;; Doom turns off evil-collection's normal-state RET submit, so RET there
   ;; only moves the cursor.  Submit from the input area; elsewhere RET is

@@ -216,6 +216,15 @@ A value for `agent-shell-path-resolver-function': the truename for
   "Return non-nil when BUFFER's shell runs the `banzai-claude' agent."
   (eq (map-elt (agent-shell-get-config buffer) :identifier) 'banzai-claude))
 
+;; agent-shell's mode line shows ⧉ ("Running in container") whenever
+;; `agent-shell-command-prefix' is set.  The buffer name already says which
+;; shells run in the sandbox.
+(defun ba/agent-shell-hide-container-indicator-a (fn &rest args)
+  "Call FN with ARGS as if no command prefix were set.
+Around advice for `agent-shell--mode-line-format'."
+  (let ((agent-shell-command-prefix nil))
+    (apply fn args)))
+
 ;; ultra-scroll sets `make-cursor-line-fully-visible' to nil globally, so the
 ;; line being typed can sit half hidden behind the mode line.  Restore it while
 ;; point is in the input area; scrollback keeps ultra-scroll's fast path.
