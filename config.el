@@ -640,8 +640,12 @@
          (evil-cleverparens-mode . smartparens-strict-mode)
          ;; smartparents strict mode gets confused when deleting blocks of text in
          ;; visual mode, especially with blank lines and even in comment blocks
-         (evil-visual-state-entry . (lambda () smartparens-strict-mode 1))
-         (evil-visual-state-exit . (lambda () smartparens-strict-mode -1)))
+         (evil-visual-state-entry . (lambda ()
+                                      (when (bound-and-true-p evil-cleverparens-mode)
+                                        (smartparens-strict-mode -1))))
+         (evil-visual-state-exit . (lambda ()
+                                     (when (bound-and-true-p evil-cleverparens-mode)
+                                       (smartparens-strict-mode 1)))))
   :config
   (require 'evil-cleverparens-text-objects))
 
