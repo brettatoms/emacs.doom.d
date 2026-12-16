@@ -590,9 +590,11 @@
   :after agent-shell
   :config
   (advice-add 'agent-shell-ui--insert-fragment :before #'ba/agent-shell-ui--note-id-a)
+  (advice-add 'agent-shell-ui-update-text :before #'ba/agent-shell-ui--note-text-id-a)
+  (advice-add 'agent-shell-viewport--initialize :after #'ba/agent-shell-ui--forget-ids-a)
   (advice-add 'agent-shell-ui-update-fragment :around #'ba/agent-shell-ui-update-fragment-a)
   (advice-add 'agent-shell-ui-delete-fragment :around #'ba/agent-shell-ui-delete-fragment-a)
-  (advice-add 'agent-shell-ui--group-header-range :around
+  (advice-add 'agent-shell-ui--group-header-range :override
               #'ba/agent-shell-ui-group-header-range-a)
   (advice-add 'agent-shell--render-pending-restore :around #'ba/agent-shell-replay-gc-a))
 

@@ -8,10 +8,12 @@
 ;; session does thousands of these lookups, so its cost grows with the square
 ;; of the session's size: a 9 MB replay blocked Emacs for 150 seconds.
 ;;
-;; This keeps a per-buffer set of the fragment ids inserted in the buffer.
-;; Every new id comes through `agent-shell-ui--insert-fragment', so an id
-;; missing from the set has no fragment and the lookup is skipped.  An id in
-;; the set may since have been deleted; lookups for those still search.
+;; This keeps a per-buffer set of the fragment ids in the buffer, and skips the
+;; lookup for an id missing from it.  New ids come through
+;; `agent-shell-ui--insert-fragment' and `agent-shell-ui-update-text', or in
+;; text `agent-shell-viewport--initialize' copies from the shell, after which
+;; the set is gathered again.  An id in the set may since have been deleted;
+;; lookups for those still search.
 ;;
 ;; It also raises the GC threshold while a resumed session replays.
 ;;
@@ -21,33 +23,50 @@
 ;;; Code:
 
 (require 'agent-shell-ui)
+(require 'cl-lib)
 (require 'map)
 (require 'text-property-search)
 
 (defvar-local ba/agent-shell-ui--ids nil
-  "Qualified ids of the fragments inserted in this buffer.
-A hash table when the buffer has been tracked since its first fragment,
-`untracked' when it already held fragments before tracking began, and
-nil before the first fragment.")
-(put 'ba/agent-shell-ui--ids 'permanent-local t)
+  "Hash table keyed by the qualified ids of this buffer's fragments, or nil.
+Gathered from the buffer on first use, then added to on each insertion.
+An id missing here while its fragment is in the buffer would render the
+fragment twice.")
+
+(defun ba/agent-shell-ui--note-id (qualified-id)
+  "Record that this buffer holds QUALIFIED-ID.
+Does nothing until the ids have been gathered, which will find it."
+  (when ba/agent-shell-ui--ids
+    (puthash qualified-id t ba/agent-shell-ui--ids)))
 
 (defun ba/agent-shell-ui--note-id-a (_model qualified-id &rest _)
   "Record QUALIFIED-ID as inserted in this buffer.
 Before advice for `agent-shell-ui--insert-fragment'."
-  (unless ba/agent-shell-ui--ids
-    (setq ba/agent-shell-ui--ids
-          ;; A buffer with fragments from before tracking began can't be
-          ;; trusted to have them all in the set.
-          (if (text-property-not-all (point-min) (point-max) 'agent-shell-ui-state nil)
-              'untracked
-            (make-hash-table :test 'equal))))
-  (when (hash-table-p ba/agent-shell-ui--ids)
-    (puthash qualified-id t ba/agent-shell-ui--ids)))
+  (ba/agent-shell-ui--note-id qualified-id))
+
+(cl-defun ba/agent-shell-ui--note-text-id-a (&key namespace-id block-id &allow-other-keys)
+  "Record the text entry NAMESPACE-ID and BLOCK-ID name.
+Before advice for `agent-shell-ui-update-text'."
+  (ba/agent-shell-ui--note-id (format "%s-%s" namespace-id block-id)))
+
+(defun ba/agent-shell-ui--forget-ids-a (&rest _)
+  "Have this buffer's ids gathered again on next use.
+After advice for `agent-shell-viewport--initialize', which fills the
+viewport with fragments the shell already rendered."
+  (setq ba/agent-shell-ui--ids nil))
 
 (defun ba/agent-shell-ui--may-exist-p (qualified-id)
-  "Return nil when this buffer is known to have no QUALIFIED-ID fragment."
-  (or (not (hash-table-p ba/agent-shell-ui--ids))
-      (gethash qualified-id ba/agent-shell-ui--ids)))
+  "Return nil when this buffer has no QUALIFIED-ID fragment."
+  (unless ba/agent-shell-ui--ids
+    (setq ba/agent-shell-ui--ids (make-hash-table :test #'equal))
+    (save-restriction
+      (widen)
+      (let ((pos (point-min)))
+        (while pos
+          (when-let* ((state (get-text-property pos 'agent-shell-ui-state)))
+            (ba/agent-shell-ui--note-id (map-elt state :qualified-id)))
+          (setq pos (next-single-property-change pos 'agent-shell-ui-state))))))
+  (gethash qualified-id ba/agent-shell-ui--ids))
 
 (defun ba/agent-shell-ui-update-fragment-a (fn model &rest args)
   "Call FN with MODEL and ARGS, creating the fragment outright when it's new.
@@ -66,16 +85,14 @@ call deletes its permission dialog, which a replay never shows."
   (when (ba/agent-shell-ui--may-exist-p (format "%s-%s" namespace-id block-id))
     (apply fn args)))
 
-(defun ba/agent-shell-ui-group-header-range-a (fn group-qualified-id)
+(defun ba/agent-shell-ui-group-header-range-a (group-qualified-id)
   "Return the range of group header GROUP-QUALIFIED-ID, or nil.
-Around advice for `agent-shell-ui--group-header-range', which searches
+Override advice for `agent-shell-ui--group-header-range', which searches
 from the top of the buffer.  The header looked up is nearly always the
 newest, so search from the bottom, and skip the search for a header
-never inserted.  FN handles untracked buffers."
+never inserted."
   (cond
-   ((not (hash-table-p ba/agent-shell-ui--ids))
-    (funcall fn group-qualified-id))
-   ((not (gethash group-qualified-id ba/agent-shell-ui--ids))
+   ((not (ba/agent-shell-ui--may-exist-p group-qualified-id))
     nil)
    ((agent-shell-ui--cached-group-header group-qualified-id))
    (t

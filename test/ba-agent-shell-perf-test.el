@@ -13,13 +13,17 @@
 
 (require 'ert)
 (require 'cl-lib)
+(require 'agent-shell)
+(require 'agent-shell-viewport)
 (require 'ba-agent-shell-perf)
 
 (defconst ba-agent-shell-perf-test--advice
   '((agent-shell-ui--insert-fragment :before ba/agent-shell-ui--note-id-a)
+    (agent-shell-ui-update-text :before ba/agent-shell-ui--note-text-id-a)
+    (agent-shell-viewport--initialize :after ba/agent-shell-ui--forget-ids-a)
     (agent-shell-ui-update-fragment :around ba/agent-shell-ui-update-fragment-a)
     (agent-shell-ui-delete-fragment :around ba/agent-shell-ui-delete-fragment-a)
-    (agent-shell-ui--group-header-range :around ba/agent-shell-ui-group-header-range-a))
+    (agent-shell-ui--group-header-range :override ba/agent-shell-ui-group-header-range-a))
   "The advice config.el installs, as (SYMBOL HOW FUNCTION).")
 
 (defmacro ba-agent-shell-perf-test--with-advice (&rest body)
@@ -107,19 +111,47 @@ PROPS holds model keys, plus `:append' to append to the body."
         (agent-shell-ui-delete-fragment :namespace-id "ns" :block-id "permission-t1"))
       (should (string-match-p "Read" (buffer-string))))))
 
-(ert-deftest ba-agent-shell-perf-test-untracked-buffer-still-searches ()
+;; A shell that was open before the advice was installed.
+(ert-deftest ba-agent-shell-perf-test-finds-earlier-fragments ()
   (with-temp-buffer
     (agent-shell-ui-mode 1)
-    ;; Rendered before the advice was installed, so not in any id set.
     (ba-agent-shell-perf-test--update "msg" :label-left "Agent" :body "hello")
     (ba-agent-shell-perf-test--with-advice
-      (ba-agent-shell-perf-test--update "new" :label-left "Agent" :body "new")
-      (should (eq ba/agent-shell-ui--ids 'untracked))
+      (save-restriction
+        (narrow-to-region (point-max) (point-max))
+        (ba-agent-shell-perf-test--update "new" :label-left "Agent" :body "new"))
       (ba-agent-shell-perf-test--update "msg" :body "changed")
       (should (string-match-p "changed" (buffer-string)))
       (should-not (string-match-p "hello" (buffer-string)))
       (agent-shell-ui-delete-fragment :namespace-id "ns" :block-id "msg")
       (should-not (string-match-p "changed" (buffer-string))))))
+
+;; `agent-shell-ui-update-text' inserts entries without `--insert-fragment'.
+(ert-deftest ba-agent-shell-perf-test-finds-text-entries ()
+  (with-temp-buffer
+    (agent-shell-ui-mode 1)
+    (ba-agent-shell-perf-test--with-advice
+      (ba-agent-shell-perf-test--update "msg" :body "hello")
+      (agent-shell-ui-update-text :namespace-id "ns" :block-id "text" :text "typed")
+      (agent-shell-ui-delete-fragment :namespace-id "ns" :block-id "text")
+      (should-not (string-match-p "typed" (buffer-string))))))
+
+;; The viewport shows a turn by inserting text the shell already rendered.
+(ert-deftest ba-agent-shell-perf-test-finds-fragments-copied-to-viewport ()
+  (let ((response (with-temp-buffer
+                    (ba-agent-shell-perf-test--update "tool" :label-left "Read" :body "running")
+                    (buffer-string))))
+    (with-temp-buffer
+      (ba-agent-shell-perf-test--with-advice
+        (cl-letf (((symbol-function 'agent-shell-viewport--ensure-buffer) #'ignore)
+                  ((symbol-function 'agent-shell-viewport--position) #'ignore)
+                  ((symbol-function 'agent-shell-viewport--shell-buffer) #'ignore)
+                  ((symbol-function 'agent-shell-viewport--update-header) #'ignore))
+          (ba-agent-shell-perf-test--update "live" :label-left "Agent" :body "live")
+          (agent-shell-viewport--initialize :prompt "p\n" :response response)
+          (ba-agent-shell-perf-test--update "tool" :body "finished")))
+      (should (string-match-p "finished" (buffer-string)))
+      (should-not (string-match-p "running" (buffer-string))))))
 
 (ert-deftest ba-agent-shell-perf-test-replay-gc-threshold ()
   (let ((gc-cons-threshold 800000))
