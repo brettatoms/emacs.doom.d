@@ -575,6 +575,20 @@
   (map! :map agent-shell-mode-map
         :n "RET" ba/agent-shell-submit-in-input))
 
+;; Skip agent-shell's whole-buffer scans for fragments that don't exist, and
+;; collect garbage less often during a replay.  Resuming a long session
+;; otherwise blocks Emacs for minutes.
+(use-package ba-agent-shell-perf
+  :load-path (lambda () (expand-file-name "lisp" doom-user-dir))
+  :after agent-shell
+  :config
+  (advice-add 'agent-shell-ui--insert-fragment :before #'ba/agent-shell-ui--note-id-a)
+  (advice-add 'agent-shell-ui-update-fragment :around #'ba/agent-shell-ui-update-fragment-a)
+  (advice-add 'agent-shell-ui-delete-fragment :around #'ba/agent-shell-ui-delete-fragment-a)
+  (advice-add 'agent-shell-ui--group-header-range :around
+              #'ba/agent-shell-ui-group-header-range-a)
+  (advice-add 'agent-shell--render-pending-restore :around #'ba/agent-shell-replay-gc-a))
+
 ;; Show Claude Code's predicted next prompt, dimmed, at an empty prompt; TAB
 ;; inserts it.  Each prediction costs a request per turn: set
 ;; `ba/agent-shell-prompt-suggestions' to nil to stop asking for them.
