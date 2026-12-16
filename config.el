@@ -469,13 +469,14 @@
   (setq agent-shell-anthropic-authentication
         (agent-shell-anthropic-make-authentication :login t))
 
-  ;; Show the whole transcript when resuming a session, not just its title.
-  ;; The replay is read from the local transcript, so it costs no API usage.
   ;; Start Claude without asking.  Override per project with a .dir-locals.el
   ;; setting of this variable, or per shell with `C-u SPC p A'.
   (setopt agent-shell-preferred-agent-config 'claude-code)
 
-  (setopt agent-shell-session-restore-verbosity 'full)
+  ;; Show the last `ba/agent-shell-replay-turns' turns when resuming a session.
+  ;; A full replay of a long session blocks Emacs while it renders.  The replay
+  ;; is read from the local transcript, so it costs no API usage.
+  (setopt agent-shell-session-restore-verbosity 'last)
 
   ;; A new shell starts with an empty prompt unless there's a region, dired
   ;; files, or an error at point.  The default `line' source fills the prompt
@@ -555,7 +556,9 @@
              ba/agent-shell-copy-dwim
              ba/agent-shell-command-prefix ba/agent-shell-resolve-path
              ba/agent-shell-banzai-claude-config
-             ba/agent-shell-hide-container-indicator-a)
+             ba/agent-shell-hide-container-indicator-a
+             ba/agent-shell-drop-compact-summary
+             ba/agent-shell-merge-last-turns-a)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
          (agent-shell-mode . ba/agent-shell-linkify-h))
   :init
@@ -567,7 +570,11 @@
     (setopt agent-shell-command-prefix #'ba/agent-shell-command-prefix
             agent-shell-path-resolver-function #'ba/agent-shell-resolve-path)
     (advice-add 'agent-shell--mode-line-format :around
-                #'ba/agent-shell-hide-container-indicator-a))
+                #'ba/agent-shell-hide-container-indicator-a)
+    (add-hook 'agent-shell-incoming-notification-functions
+              #'ba/agent-shell-drop-compact-summary)
+    (advice-add 'agent-shell--pop-pending-restore :filter-return
+                #'ba/agent-shell-merge-last-turns-a))
   :config
   ;; Doom turns off evil-collection's normal-state RET submit, so RET there
   ;; only moves the cursor.  Submit from the input area; elsewhere RET is

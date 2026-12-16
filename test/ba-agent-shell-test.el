@@ -256,4 +256,66 @@ it shows an existing one, or (:toggle) when it toggles."
             (should (equal (nreverse called) '(last-output source-block))))
         (delete-process proc)))))
 
+(defun ba-agent-shell-test--notification (kind text)
+  "Return hook args for a session/update of KIND with content TEXT."
+  `((:state . ,(list (cons :last-entry-type "user_message_chunk")))
+    (:acp-notification
+     . ((method . "session/update")
+        (params . ((update . ((sessionUpdate . ,kind)
+                              (content . ((type . "text") (text . ,text)))))))))))
+
+(ert-deftest ba-agent-shell-test-drop-compact-summary ()
+  (let ((summary (ba-agent-shell-test--notification
+                  "user_message_chunk"
+                  "This session is being continued from a previous conversation that ran out of context.  The summary below covers the earlier portion of the conversation.\n\nSummary:\n1. ...")))
+    (should (ba/agent-shell-drop-compact-summary summary))
+    (should (null (map-elt (map-elt summary :state) :last-entry-type))))
+  ;; A prompt that only quotes the phrase, and agent text, are left alone.
+  (let ((quoted (ba-agent-shell-test--notification
+                 "user_message_chunk"
+                 "Why does it say \"This session is being continued from a previous conversation\"?")))
+    (should-not (ba/agent-shell-drop-compact-summary quoted))
+    (should (equal (map-elt (map-elt quoted :state) :last-entry-type)
+                   "user_message_chunk")))
+  (should-not (ba/agent-shell-drop-compact-summary
+               (ba-agent-shell-test--notification
+                "agent_message_chunk"
+                "This session is being continued from a previous conversation"))))
+
+;; Turns are lists of notifications, oldest first.  agent-shell renders only
+;; the last element for `last', so the turns to show must be merged into it.
+(ert-deftest ba-agent-shell-test-merge-last-turns ()
+  (let ((ba/agent-shell-replay-turns 2))
+    (should (equal (ba/agent-shell-merge-last-turns-a '((a b) (c) (d e) (f)))
+                   '((a b) (c) (d e f))))
+    ;; Short sessions become one turn, so no truncation notice shows.
+    (should (equal (ba/agent-shell-merge-last-turns-a '((a b) (c))) '((a b c))))
+    (should (equal (ba/agent-shell-merge-last-turns-a '((a b))) '((a b))))
+    (should-not (ba/agent-shell-merge-last-turns-a nil)))
+  (let ((ba/agent-shell-replay-turns 1))
+    (should (equal (ba/agent-shell-merge-last-turns-a '((a) (b) (c)))
+                   '((a) (b) (c))))))
+
+;; Fails if agent-shell renames the function or changes what it returns.
+(ert-deftest ba-agent-shell-test-merge-last-turns-advises-pop ()
+  (let ((ba/agent-shell-replay-turns 2)
+        (state (list (cons :pending-restore (agent-shell--make-pending-restore)))))
+    (dolist (entry '(("user_message_chunk" . "q1") ("agent_message_chunk" . "a1")
+                     ("user_message_chunk" . "q2") ("agent_message_chunk" . "a2")
+                     ("user_message_chunk" . "q3") ("agent_message_chunk" . "a3")))
+      (agent-shell--append-restore-notification
+       state (map-elt (ba-agent-shell-test--notification (car entry) (cdr entry))
+                      :acp-notification)))
+    (advice-add 'agent-shell--pop-pending-restore :filter-return
+                #'ba/agent-shell-merge-last-turns-a)
+    (unwind-protect
+        (should (equal (mapcar (lambda (turn)
+                                 (mapcar (lambda (n)
+                                           (map-nested-elt n '(params update content text)))
+                                         turn))
+                               (agent-shell--pop-pending-restore state))
+                       '(("q1" "a1") ("q2" "a2" "q3" "a3"))))
+      (advice-remove 'agent-shell--pop-pending-restore
+                     #'ba/agent-shell-merge-last-turns-a))))
+
 ;;; ba-agent-shell-test.el ends here

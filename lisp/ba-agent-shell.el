@@ -4,9 +4,10 @@
 
 ;; Commands and helpers for agent-shell: a picker for a shell's queued
 ;; prompts, a command that starts or reuses a shell for a chosen project,
-;; hook functions that keep the input line visible and link URLs and file
-;; references in output, and a Claude agent config that runs in the banzai
-;; workspace's sandbox.
+;; hook functions that keep the input line visible, link URLs and file
+;; references in output, and hide replayed compaction summaries, advice that
+;; shows the last few turns of a resumed session, and a Claude agent config that
+;; runs in the banzai workspace's sandbox.
 ;;
 ;; This file has no Doom dependencies.  Keybindings and hook wiring live in
 ;; config.el.
@@ -351,6 +352,42 @@ already rendered, so those keep agent-shell's own RET and mouse handling."
 (defun ba/agent-shell-linkify-h ()
   "Link URLs and file references in this shell's output and submitted prompts."
   (jit-lock-register #'ba/agent-shell-linkify))
+
+;; A resumed session that Claude Code compacted replays the summary it saved
+;; as a user message, because agent-shell doesn't advertise ACP's compaction
+;; support.  The summary is model-facing; the model has it either way.
+(defconst ba/agent-shell--compact-summary-re
+  "\\`[[:space:]]*This session is being continued from a previous conversation"
+  "Matches the start of the user message holding a compaction summary.")
+
+(defun ba/agent-shell-drop-compact-summary (args)
+  "Claim a replayed compaction summary so agent-shell doesn't show it.
+For `agent-shell-incoming-notification-functions'; ARGS holds the
+notification under `:acp-notification' and the shell's state under
+`:state'."
+  (let ((update (map-nested-elt args '(:acp-notification params update))))
+    (when (and (equal (map-elt update 'sessionUpdate) "user_message_chunk")
+               (stringp (map-nested-elt update '(content text)))
+               (string-match-p ba/agent-shell--compact-summary-re
+                               (map-nested-elt update '(content text))))
+      ;; The summary ends a user entry, so a user message replayed right
+      ;; after it must start a new prompt rather than join the one before.
+      (map-put! (map-elt args :state) :last-entry-type nil)
+      t)))
+
+(defvar ba/agent-shell-replay-turns 20
+  "How many of a resumed session's last turns to show.
+A turn is a prompt and everything the agent did in response.  Applies
+when `agent-shell-session-restore-verbosity' is `last' or `first-last'.")
+
+(defun ba/agent-shell-merge-last-turns-a (turns)
+  "Return TURNS with the last `ba/agent-shell-replay-turns' merged into one.
+Filter-return advice for `agent-shell--pop-pending-restore'.  `last' and
+`first-last' render only the final element of TURNS, and replaying a
+merged turn is the same as replaying its turns in order."
+  (when turns
+    (append (butlast turns ba/agent-shell-replay-turns)
+            (list (apply #'append (last turns ba/agent-shell-replay-turns))))))
 
 (provide 'ba-agent-shell)
 
