@@ -185,9 +185,12 @@
 ;; current-line highlight.
 (add-to-list 'global-hl-line-modes 'agent-shell-mode t)
 
-;; Where ~/devel is a symlink, `find-file-visit-truename' resolves it, so
-;; projectile and recentf record paths under both spellings.  Abbreviate the
-;; resolved path back to ~/devel.
+;; Where ~/devel is a symlink, resolving it leaves projectile and recentf with
+;; paths under both spellings.  Abbreviate the resolved path back to ~/devel.
+;; `find-file-visit-truename' must stay nil: with it on, `magit-toplevel'
+;; returns the resolved root while buffer files keep the abbreviated one, and
+;; file-scoped magit commands get a path outside the repository.
+(setopt find-file-visit-truename nil)
 (let ((devel (expand-file-name "~/devel/"))
       (real (file-truename "~/devel/")))
   (unless (string= devel real)
