@@ -245,15 +245,15 @@ it shows an existing one, or (:toggle) when it toggles."
       (unwind-protect
           (cl-letf (((symbol-function 'agent-shell-copy-last-output)
                      (lambda () (push 'last-output called)))
-                    ((symbol-function 'agent-shell-copy-source-block-at-point)
-                     (lambda (&optional _pos) (push 'source-block called))))
+                    ((symbol-function 'agent-shell-copy-dwim)
+                     (lambda () (push 'copy-dwim called))))
             (insert "reply\nClaude> ")
             (set-marker (process-mark proc) (point))
             (insert "a prompt")
             (ba/agent-shell-copy-dwim)
             (goto-char (point-min))
             (ba/agent-shell-copy-dwim)
-            (should (equal (nreverse called) '(last-output source-block))))
+            (should (equal (nreverse called) '(last-output copy-dwim))))
         (delete-process proc)))))
 
 (defun ba-agent-shell-test--notification (kind text)

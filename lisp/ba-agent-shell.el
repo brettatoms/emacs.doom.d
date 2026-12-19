@@ -261,11 +261,11 @@ Filter-return advice for `agent-shell--make-heartbeat-handler'."
 Elsewhere it is undefined, so the key falls through to its other bindings.")
 
 (defun ba/agent-shell-copy-dwim ()
-  "Copy the last agent output from the input area, else the code block at point."
+  "Copy the last agent output in the input area, else `agent-shell-copy-dwim'."
   (interactive)
   (if (ba/agent-shell-in-input-p)
       (agent-shell-copy-last-output)
-    (agent-shell-copy-source-block-at-point)))
+    (agent-shell-copy-dwim)))
 
 ;; agent-shell links URLs and `path:line' references only in rendered replies.
 ;; Link them everywhere else too (tool output, notices, submitted prompts),
