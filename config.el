@@ -561,7 +561,8 @@
              ba/agent-shell-banzai-claude-config
              ba/agent-shell-hide-container-indicator-a
              ba/agent-shell-drop-compact-summary
-             ba/agent-shell-merge-last-turns-a)
+             ba/agent-shell-merge-last-turns-a
+             ba/agent-shell-defer-heartbeat-quit-a)
   :hook ((agent-shell-mode . ba/agent-shell-keep-input-visible-h)
          (agent-shell-mode . ba/agent-shell-linkify-h))
   :init
@@ -577,7 +578,9 @@
     (add-hook 'agent-shell-incoming-notification-functions
               #'ba/agent-shell-drop-compact-summary)
     (advice-add 'agent-shell--pop-pending-restore :filter-return
-                #'ba/agent-shell-merge-last-turns-a))
+                #'ba/agent-shell-merge-last-turns-a)
+    (advice-add 'agent-shell--make-heartbeat-handler :filter-return
+                #'ba/agent-shell-defer-heartbeat-quit-a))
   :config
   ;; Doom turns off evil-collection's normal-state RET submit, so RET there
   ;; only moves the cursor.  Submit from the input area; elsewhere RET is

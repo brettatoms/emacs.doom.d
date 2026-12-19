@@ -318,4 +318,38 @@ it shows an existing one, or (:toggle) when it toggles."
       (advice-remove 'agent-shell--pop-pending-restore
                      #'ba/agent-shell-merge-last-turns-a))))
 
+;; Runs a real heartbeat whose handler is interrupted once, as by `C-g' during a
+;; redraw.  Also fails if agent-shell renames the handler's constructor.
+(ert-deftest ba-agent-shell-test-heartbeat-survives-quit ()
+  (should (fboundp 'agent-shell--make-heartbeat-handler))
+  (let ((ticks 0) (other-ticks 0) (quits 0) heartbeat other)
+    (cl-letf (((symbol-function 'agent-shell--make-heartbeat-handler)
+               (lambda (_shell-buffer)
+                 (lambda (_value status)
+                   (when (eq status 'busy)
+                     (setq ticks (1+ ticks))
+                     (when (= ticks 3)
+                       (signal 'quit nil)))))))
+      (advice-add 'agent-shell--make-heartbeat-handler :filter-return
+                  #'ba/agent-shell-defer-heartbeat-quit-a)
+      (unwind-protect
+          (progn
+            (setq heartbeat (agent-shell-heartbeat-make
+                             :beats-per-second 50
+                             :on-heartbeat (agent-shell--make-heartbeat-handler nil)))
+            (agent-shell-heartbeat-start :heartbeat heartbeat)
+            (setq other (run-at-time 0 0.02 (lambda () (setq other-ticks (1+ other-ticks)))))
+            (dotimes (_ 10)
+              (condition-case nil (sleep-for 0.05) (quit (setq quits (1+ quits)))))
+            (should (> ticks 5))
+            ;; The quit still reaches what the timer interrupted, once, and
+            ;; leaves other timers running.
+            (should (= quits 1))
+            (should (> other-ticks 5))
+            (should-not (timer--triggered other)))
+        (agent-shell-heartbeat-stop :heartbeat heartbeat)
+        (when other (cancel-timer other))
+        (advice-remove 'agent-shell--make-heartbeat-handler
+                       #'ba/agent-shell-defer-heartbeat-quit-a)))))
+
 ;;; ba-agent-shell-test.el ends here

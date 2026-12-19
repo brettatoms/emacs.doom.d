@@ -6,8 +6,9 @@
 ;; prompts, a command that starts or reuses a shell for a chosen project,
 ;; hook functions that keep the input line visible, link URLs and file
 ;; references in output, and hide replayed compaction summaries, advice that
-;; shows the last few turns of a resumed session, and a Claude agent config that
-;; runs in the banzai workspace's sandbox.
+;; shows the last few turns of a resumed session and keeps the busy animation
+;; running after a quit, and a Claude agent config that runs in the banzai
+;; workspace's sandbox.
 ;;
 ;; This file has no Doom dependencies.  Keybindings and hook wiring live in
 ;; config.el.
@@ -225,6 +226,17 @@ A value for `agent-shell-path-resolver-function': the truename for
 Around advice for `agent-shell--mode-line-format'."
   (let ((agent-shell-command-prefix nil))
     (apply fn args)))
+
+;; Emacs handles errors in a timer's function but not quits: a quit that escapes
+;; a repeating timer leaves it marked as triggered, and it never runs again.
+(defun ba/agent-shell-defer-heartbeat-quit-a (handler)
+  "Return HANDLER wrapped so that a quit can't stop the busy animation.
+The quit takes effect once the timer running HANDLER has finished.
+Filter-return advice for `agent-shell--make-heartbeat-handler'."
+  (lambda (&rest args)
+    (condition-case nil
+        (apply handler args)
+      (quit (setq quit-flag t)))))
 
 ;; ultra-scroll sets `make-cursor-line-fully-visible' to nil globally, so the
 ;; line being typed can sit half hidden behind the mode line.  Restore it while
