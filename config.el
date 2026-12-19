@@ -157,7 +157,7 @@
    :nv "o 2" (defun ba/switch-to-ghostel-2 () (interactive) (ba/switch-to-ghostel 2))
    :nv "o 3" (defun ba/switch-to-ghostel-3 () (interactive) (ba/switch-to-ghostel 3))
    :nv "o 4" (defun ba/switch-to-ghostel-4 () (interactive) (ba/switch-to-ghostel 4))
-   "b c" #'ba/switch-to-coding-agent-session))
+   "b c" #'agent-shell-switch-buffer))
 
 ;; C-g in insert state. corfu-map and yas-keymap outrank the insert-state map,
 ;; so the command has to be bound in those maps too or they swallow the key.
