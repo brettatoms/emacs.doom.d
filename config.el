@@ -33,10 +33,12 @@
           mac-control-modifier 'meta
           mac-option-modifier 'meta)))
 
-(set-frame-font  "CommitMono:size=18")
-
-(setq doom-font (font-spec :family "CommitMono"
-                           :size 18))
+;; Sizes are in pixels, and Emacs ignores GNOME's text scaling factor. The Linux
+;; size is for a 4K monitor at 100% display scale.
+(let ((size (if (eq system-type 'gnu/linux) 26 18)))
+  (set-frame-font (format "CommitMono:size=%d" size))
+  (setq doom-font (font-spec :family "CommitMono"
+                             :size size)))
 
 ;; Route Braille (used by terminal spinners like Claude Code's) to a
 ;; monospace font that has the glyphs. Default fallback is Apple Braille,
